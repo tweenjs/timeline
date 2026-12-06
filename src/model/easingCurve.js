@@ -10,6 +10,16 @@
  * The first node is pinned to (0, 0) and the last to (1, 1), and handles never
  * leave the horizontal span of their segment, so the curve is always a function
  * of `x` and can be used as an easing function.
+ *
+ * @typedef {object} CurveNode
+ * @property {number} x
+ * @property {number} y
+ * @property {number} ix
+ * @property {number} iy
+ * @property {number} ox
+ * @property {number} oy
+ * @typedef {[x: number, y: number, ix?: number, iy?: number, ox?: number, oy?: number]} CurveRow
+ * @typedef {((amount: number) => number) & {nodes: CurveNode[]}} CurveEasing
  */
 
 const MIN_GAP = 0.01
@@ -23,7 +33,14 @@ function bezier(p0, p1, p2, p3, t) {
 	return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
 }
 
-/** A two-node curve, equivalent to CSS `cubic-bezier(x1, y1, x2, y2)`. */
+/**
+ * A two-node curve, equivalent to CSS `cubic-bezier(x1, y1, x2, y2)`.
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} x2
+ * @param {number} y2
+ * @returns {CurveNode[]}
+ */
 export function cubicBezierNodes(x1, y1, x2, y2) {
 	return [
 		{x: 0, y: 0, ix: 0, iy: 0, ox: x1, oy: y1},
@@ -35,6 +52,8 @@ export function cubicBezierNodes(x1, y1, x2, y2) {
  * Enforces the curve invariants in place: pinned ends, strictly increasing
  * node `x`, and handles inside their segment's horizontal span. A handle that
  * has to be shortened is scaled, so it keeps its direction.
+ * @param {CurveNode[]} nodes
+ * @returns {CurveNode[]}
  */
 export function normalizeNodes(nodes) {
 	const last = nodes.length - 1
@@ -68,15 +87,21 @@ export function normalizeNodes(nodes) {
 	return nodes
 }
 
-/** Accepts `{x, y, ix, iy, ox, oy}` nodes or compact `[x, y, ix, iy, ox, oy]` rows. */
+/**
+ * Accepts `{x, y, ix, iy, ox, oy}` nodes or compact `[x, y, ix, iy, ox, oy]` rows.
+ * @param {Array<CurveNode | CurveRow>} nodes
+ * @returns {CurveNode[]}
+ */
 function toNodes(nodes) {
 	return normalizeNodes(
-		nodes.map(node => {
-			const [x, y, ix = 0, iy = 0, ox = 0, oy = 0] = Array.isArray(node)
-				? node
-				: [node.x, node.y, node.ix, node.iy, node.ox, node.oy]
-			return {x, y, ix, iy, ox, oy}
-		}),
+		nodes.map(
+			/** @param {any} node */ node => {
+				const [x, y, ix = 0, iy = 0, ox = 0, oy = 0] = Array.isArray(node)
+					? node
+					: [node.x, node.y, node.ix, node.iy, node.ox, node.oy]
+				return {x, y, ix, iy, ox, oy}
+			},
+		),
 	)
 }
 
@@ -92,17 +117,22 @@ function toNodes(nodes) {
  * per frame as a built-in easing. The returned function exposes the curve it
  * was baked from as `easing.nodes`.
  */
+/**
+ * @param {Array<CurveNode | CurveRow>} nodes
+ * @param {number} [samples]
+ * @returns {CurveEasing}
+ */
 export function curveEasing(nodes, samples = 256) {
-	nodes = toNodes(nodes)
+	const baked = toNodes(nodes)
 
 	const table = new Float64Array(samples + 1)
 	let index = 0
 
 	for (let s = 0; s <= samples; s++) {
 		const x = s / samples
-		while (index < nodes.length - 2 && x > nodes[index + 1].x) index++
-		const a = nodes[index]
-		const b = nodes[index + 1]
+		while (index < baked.length - 2 && x > baked[index + 1].x) index++
+		const a = baked[index]
+		const b = baked[index + 1]
 
 		let low = 0
 		let high = 1
@@ -124,11 +154,18 @@ export function curveEasing(nodes, samples = 256) {
 		const i = Math.floor(position)
 		return table[i] + (table[i + 1] - table[i]) * (position - i)
 	}
-	easing.nodes = nodes
-	return easing
+	easing.nodes = baked
+	return /** @type {CurveEasing} */ (/** @type {unknown} */ (easing))
 }
 
-/** The easing of CSS `cubic-bezier(x1, y1, x2, y2)`. */
+/**
+ * The easing of CSS `cubic-bezier(x1, y1, x2, y2)`.
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} x2
+ * @param {number} y2
+ * @returns {CurveEasing}
+ */
 export function cubicBezier(x1, y1, x2, y2) {
 	return curveEasing(cubicBezierNodes(x1, y1, x2, y2))
 }

@@ -1,7 +1,7 @@
 import {defineConfig, devices} from '@playwright/test'
 
 // Makes the pictures of the documentation (public/docs/img). Not part of `npm test`:
-// `bun run docs:shots` builds nothing by itself, so run `bun run build` first.
+// `bun run docs:shots` serves the plain sources with five-server, no build.
 export default defineConfig({
 	testDir: '.',
 	testMatch: 'docs-shots.spec.ts',
@@ -16,5 +16,5 @@ export default defineConfig({
 			use: {...devices['Desktop Chrome'], viewport: {width: 1400, height: 900}, deviceScaleFactor: 2},
 		},
 	],
-	webServer: {command: 'bun run preview -- --strictPort', port: 4173, reuseExistingServer: true, cwd: '../..'},
+	webServer: {command: 'bun run preview', port: 4173, reuseExistingServer: true, cwd: '../..'},
 })

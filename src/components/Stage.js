@@ -1,0 +1,387 @@
+import {easingFunction, sampleTrack} from '../model/curveTools.js'
+import {COMP, RADIUS} from '../model/types.js'
+import {clamp, commit, doc, drag, locked, player, round, select, setDoc, setValue, subscribe, ui} from '../state.js'
+import {Base} from '../lib/nimble/Base.js'
+import {html, svg} from '../lib/nimble/html.js'
+import {controlsCss} from '../lib/controls.css.js'
+
+/** @typedef {import('../model/types.js').Layer} Layer */
+/** @typedef {import('../model/types.js').Prop} Prop */
+/** @typedef {import('../model/types.js').Keyframe} Keyframe */
+/** @typedef {import('../model/curveTools.js').EasingFn} EasingFn */
+/** @typedef {import('../model/scenes.js').SceneCode} SceneCode */
+/** @typedef {import('../scene3d/run.js').SceneView} SceneView */
+
+let compScale = 1
+
+/** The element of each layer, by layer index, and the styles last written to it. */
+const shapes = []
+const written = new WeakMap()
+
+/**
+ * The three.js scenes on the stage, by canvas. A scene is the layer's own code
+ * (see model/scenes.js): scene3d/run.js runs it. That module, and three.js with
+ * it, is only loaded once a document has such a layer.
+ * @typedef {{layer: number, view?: SceneView, failed?: boolean}} Scene3d
+ */
+const scenes = new Map()
+
+/** What went wrong in a scene is written over its layer (see the styles). @param {HTMLCanvasElement} canvas @param {Scene3d} scene @param {unknown} error */
+function fail(canvas, scene, error) {
+	scene.failed = true
+	const message = error instanceof Error ? error.message : String(error)
+	if (canvas.parentElement) canvas.parentElement.dataset.error = message
+	console.error(error)
+}
+
+/** @param {HTMLCanvasElement} canvas @param {number} layer @param {SceneCode} code */
+function mountScene(canvas, layer, code) {
+	const scene = {layer}
+	scenes.set(canvas, scene)
+	import('../scene3d/run.js')
+		.then(({mountScene}) => {
+			if (!scenes.has(canvas)) return
+			scene.view = mountScene(canvas, code)
+			player.emit(true)
+		})
+		.catch(error => fail(canvas, scene, error))
+}
+
+/** Easing functions per track: a document snapshot is never mutated, so they stay valid. */
+const easingCache = new WeakMap()
+
+/** The value of a property at any time, straight from the document. */
+function sampleOf(layer, prop, time) {
+	const track = layer.tracks[prop]
+	let easings = easingCache.get(track)
+	if (!easings) easingCache.set(track, (easings = track.slice(0, -1).map(keyframe => easingFunction(keyframe.ease))))
+	return sampleTrack(track, easings, time, layer.values[prop])
+}
+
+/** The height of the tab over the stage: the composition is fitted below it. */
+const TAB = 32
+
+/** @param {HTMLElement} stage @param {HTMLElement} comp */
+function fit(stage, comp) {
+	compScale = clamp(
+		Math.min((stage.clientWidth - 40) / COMP.width, (stage.clientHeight - 40 - TAB) / COMP.height),
+		0.2,
+		2,
+	)
+	if (comp) comp.style.transform = `scale(${compScale})`
+}
+
+/** Dragging a layer sets its position at the playhead. */
+function grab(event, index) {
+	select(index)
+	const startX = event.clientX
+	const startY = event.clientY
+	const x = player.valueOf(index, 'x')
+	const y = player.valueOf(index, 'y')
+	// Selecting works while it plays; moving does not.
+	if (locked()) return
+
+	drag(event, moved => {
+		setDoc(draft => {
+			setValue(draft, index, 'x', Math.round(x + (moved.clientX - startX) / compScale))
+			setValue(draft, index, 'y', Math.round(y + (moved.clientY - startY) / compScale))
+		})
+		commit()
+	})
+}
+
+function shapeStyle(layer, order) {
+	const text = layer.shape === 'text'
+	const scene = layer.shape === 'three'
+	const anchor = layer.align === 'left' ? '0' : layer.align === 'right' ? '-100%' : '-50%'
+	return (
+		`left:0;top:0;z-index:${order};` +
+		(text ? `color:${layer.color};font-size:${layer.height}px;` : '') +
+		(text ? '' : `width:${layer.width}px;height:${layer.height}px;`) +
+		(text ? '' : scene ? 'background:#000;' : `background:${layer.color};`) +
+		(text || scene
+			? ''
+			: layer.shape === 'circle'
+				? 'border-radius:50%;'
+				: `border-radius:${layer.radius ?? RADIUS}px;`)
+	)
+}
+
+const stageCss = `
+.stage {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+}
+.stage > .tabs {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	z-index: 1;
+}
+#comp {
+	contain: layout paint style;
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 640px;
+	height: 360px;
+	margin: -164px 0 0 -320px;
+	background: #0e0f12;
+	box-shadow: var(--shadow-3);
+	overflow: hidden;
+}
+.shape-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	cursor: move;
+	will-change: transform, opacity;
+	touch-action: none;
+	user-select: none;
+	white-space: nowrap;
+	font-family: var(--default-font-family);
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: 0;
+	&.selected {
+		outline: 1px dashed #fff;
+		outline-offset: 3px;
+	}
+	&[data-error]::after {
+		content: 'This scene stopped: ' attr(data-error);
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		padding: var(--space-5);
+		background: rgb(0 0 0 / 0.8);
+		color: var(--red-9);
+		font: 12px / 1.5 var(--code-font-family);
+		white-space: pre-wrap;
+		text-align: center;
+	}
+}
+.scene3d {
+	display: block;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+#path {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	overflow: visible;
+	polyline {
+		fill: none;
+		stroke: #fff;
+		stroke-opacity: 0.55;
+		stroke-dasharray: 3 4;
+	}
+	rect {
+		fill: var(--key);
+	}
+}
+:host([data-playing]) .shape-layer {
+	cursor: not-allowed;
+}
+`
+
+export class TimelineStage extends Base {
+	connectedCallback() {
+		this.unsubscribeStore = subscribe(() => this.update())
+		this.unframeTransform = player.onFrame(() => {
+			const count = player.doc.layers.length
+			for (let i = 0; i < count; i++) {
+				const element = shapes[i]
+				if (!element?.isConnected) continue
+				let last = written.get(element)
+				if (!last) written.set(element, (last = {transform: '', opacity: NaN}))
+
+				// A 3D scene is not turned or scaled as a picture: those two move its camera.
+				const layer = player.doc.layers[i]
+				const flat = layer.shape !== 'three'
+				const anchor = layer.align === 'left' ? '0' : layer.align === 'right' ? '-100%' : '-50%'
+				const transform =
+					`translate3d(${round(player.valueOf(i, 'x'))}px, ${round(player.valueOf(i, 'y'))}px, 0) translate(${anchor}, -50%)` +
+					(flat
+						? ` rotate(${round(player.valueOf(i, 'rotation'))}deg) scale(${round(player.valueOf(i, 'scale'))})`
+						: '')
+				if (transform !== last.transform) element.style.transform = last.transform = transform
+
+				const opacity = round(clamp(player.valueOf(i, 'opacity'), 0, 1))
+				if (opacity !== last.opacity) element.style.opacity = String((last.opacity = opacity))
+			}
+		})
+		this.unframeScenes = player.onFrame(time => {
+			for (const [canvas, scene] of scenes) {
+				const layer = player.doc.layers[scene.layer]
+				// A canvas that left the page takes its WebGL context with it.
+				if (!canvas.isConnected || layer?.shape !== 'three') {
+					if (!canvas.isConnected) {
+						try {
+							scene.view?.dispose?.()
+						} catch (error) {
+							console.error(error)
+						}
+						scenes.delete(canvas)
+					}
+					continue
+				}
+				if (scene.failed || !scene.view) continue
+				const value = prop => round(player.valueOf(scene.layer, prop))
+				try {
+					scene.view.draw({
+						time,
+						duration: player.doc.duration,
+						playing: player.playing,
+						width: layer.width,
+						height: layer.height,
+						x: value('x'),
+						y: value('y'),
+						scale: value('scale'),
+						rotation: value('rotation'),
+						opacity: value('opacity'),
+					})
+				} catch (error) {
+					fail(canvas, scene, error)
+				}
+			}
+		})
+		this.resizeObserver = new ResizeObserver(() => {
+			const comp = /** @type {HTMLElement | null} */ (this.shadowRoot?.querySelector('#comp'))
+			if (comp) fit(this, comp)
+		})
+		this.resizeObserver.observe(this)
+		queueMicrotask(() => this.syncDom())
+	}
+
+	disconnectedCallback() {
+		this.unsubscribeStore?.()
+		this.unframeTransform?.()
+		this.unframeScenes?.()
+		this.resizeObserver?.disconnect()
+	}
+
+	update() {
+		super.update()
+		this.syncDom()
+	}
+
+	/** Collects layer elements and (re)mounts three.js scenes after each render. */
+	syncDom() {
+		const root = this.shadowRoot
+		if (!root) return
+		const elements = root.querySelectorAll('.shape-layer')
+		shapes.length = doc.layers.length
+		elements.forEach(element => {
+			const el = /** @type {HTMLElement} */ (element)
+			const index = Number(el.dataset.layer)
+			shapes[index] = el
+		})
+		const comp = /** @type {HTMLElement | null} */ (root.querySelector('#comp'))
+		if (comp) fit(this, comp)
+		// A new canvas for every change of the scene's code: a WebGL context cannot be reused.
+		elements.forEach(element => {
+			const el = /** @type {HTMLElement} */ (element)
+			const index = Number(el.dataset.layer)
+			const layer = doc.layers[index]
+			const code = layer?.shape === 'three' && layer.scene ? JSON.stringify(layer.scene) : ''
+			let canvas = /** @type {HTMLCanvasElement | null} */ (element.querySelector('canvas.scene3d'))
+			if (!code) {
+				if (canvas) {
+					scenes.delete(canvas)
+					canvas.remove()
+				}
+				return
+			}
+			if (!canvas || canvas.dataset.code !== code) {
+				if (canvas) scenes.delete(canvas)
+				canvas = document.createElement('canvas')
+				canvas.className = 'scene3d'
+				canvas.dataset.code = code
+				element.append(canvas)
+				mountScene(canvas, index, JSON.parse(code))
+			}
+		})
+	}
+
+	template() {
+		/** Motion path of the selected layer, with a dot per position keyframe. */
+		let path = null
+		if (ui.showPath) {
+			const index = ui.layer
+			const layer = doc.layers[index]
+			if (layer && (layer.tracks.x.length >= 2 || layer.tracks.y.length >= 2)) {
+				const times = [...layer.tracks.x, ...layer.tracks.y].map(keyframe => keyframe.t)
+				const from = Math.min(...times)
+				const to = Math.max(...times)
+				const at = time => [sampleOf(layer, 'x', time), sampleOf(layer, 'y', time)]
+				const points = []
+				for (let i = 0; i <= 120; i++)
+					points.push(
+						at(from + ((to - from) * i) / 120)
+							.map(round)
+							.join(','),
+					)
+				path = {points: points.join(' '), dots: [...new Set(times)].map(at)}
+			}
+		}
+		return html`
+			<style>
+				${controlsCss}
+				:host {
+					display: block;
+					position: relative;
+					overflow: hidden;
+					grid-row: 2;
+					grid-column: 2;
+					min-height: 0;
+					background: var(--color-panel-solid);
+					border-radius: var(--radius-4);
+					box-shadow: 0 0 0 1px var(--gray-a5);
+				}
+				${stageCss}
+			</style>
+			<div
+				class="stage"
+				.onpointerdown=${event => {
+					// A press on the empty stage, outside every layer, selects nothing.
+					if (!event.target.closest('.shape-layer')) select(-1)
+				}}
+			>
+				<header class="tabs">
+					<span class="tab">Composition <small>${COMP.width} × ${COMP.height}</small></span>
+				</header>
+				<div id="comp">
+					${doc.layers.map(
+						(layer, index) => html`
+							<div
+								class=${'shape-layer' + (ui.layer === index ? ' selected' : '')}
+								data-layer=${index}
+								style=${shapeStyle(layer, doc.layers.length - index)}
+								.onpointerdown=${event => grab(event, index)}
+							>
+								${layer.shape === 'text' ? layer.text : ''}
+							</div>
+						`,
+					)}
+					${
+						path
+							? svg`
+						<svg id="path">
+							<polyline points=${path.points} />
+							${path.dots.map(dot => svg`<rect x=${dot[0] - 2.5} y=${dot[1] - 2.5} width="5" height="5" />`)}
+						</svg>
+					  `
+							: ''
+					}
+				</div>
+			</div>
+		`
+	}
+}
+
+customElements.define('timeline-stage', TimelineStage)

@@ -2,14 +2,14 @@
 
 A small keyframe editor for [tween.js](https://github.com/tweenjs/tween.js), in the spirit of After Effects or
 Premiere: layers, keyframes, a curve tool for custom easings, and a compiler that keeps the timeline and its
-tween.js code in sync in both directions. Built with [Solid](https://www.solidjs.com/) 2.
+tween.js code in sync in both directions. Built with dependency-free custom elements (declarative `html` templates, no framework, no build step).
 
 - **Timeline**: layers (rectangle, circle, text) with `x`, `y`, `scale`, `rotation` and `opacity` tracks.
 - **Curve tool**: draw an easing by hand, or start from any built-in tween.js easing.
 - **Timeline ⇄ code**: every edit rewrites the code; typing code updates the timeline.
 - **Menu**: File (create, open, save, share link), Edit (scale time, restack layers), Media, Format (format and check code), Help.
 
-How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. Docsify is served from this project (`bun run sync-helper` copies it from `node_modules`), and the pictures are made by `bun run docs:shots`.
+How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. Docsify is served from this project (`bun run vendor:docs` copies it from `node_modules`), and the pictures are made by `bun run docs:shots`.
 
 ## Run
 
@@ -17,41 +17,40 @@ The editor needs the tween.js `Timeline`, which is not in a published release ye
 `package.json` therefore depends on the upstream commit that has it, `github:tweenjs/tween.js#<commit>`; its
 `dist/` is committed, so nothing is built on install. Move to a release when one has the `Timeline`.
 
-Live: <https://tweenjs.github.io/timeline/> (built and published from `main` by `.github/workflows/ci.yml`).
+Live: <https://tweenjs.github.io/timeline/> (assembled and published from `main` by `.github/workflows/ci.yml`).
 
 ```sh
-bun install
-bun run dev        # http://localhost:5173
-bun run build      # type-check and build to dist/
-bun run test       # model tests, build, browser tests
+bun install                     # dependencies (only @tweenjs/tween.js is a runtime one)
+bun run vendor                  # vendor the tween.js runtime into vendor/ (committed)
+bun run dev                     # http://localhost:5173, plain ES modules, no build
+bun run test                    # model tests, browser unit tests, browser tests
 ```
 
-`bun run test-e2e-dev` runs the browser tests against the dev server, where Solid reports reactivity mistakes
-on the console; the tests fail on any console warning or error. The browser tests need Playwright's Chromium
-(`bunx playwright install chromium`).
+`bun run test-e2e-dev` runs the browser tests against the dev server; the tests fail on any console warning or
+error. The browser tests need Playwright's Chromium (`bunx playwright install chromium`).
 
 ## How it is built
 
 ```
-src/model/     the document and everything computed from it; no DOM, no Solid
-  types.ts         Doc, Layer, Keyframe, Ease
+src/model/     the document and everything computed from it; plain ES modules, no DOM, no framework
+  types.js         Doc, Layer, Keyframe, Ease
   easingCurve.js   curve easings (cubicBezier, curveEasing), which the editor runs; generated code imports them from @tweenjs/tween.js
-  curveTools.ts    tracing easings into curves, SVG path data, sampling tracks
-  compiler.ts      generateCode(doc) and parseCode(code)
-  demo.ts          the starting timeline
-  share.ts         share links: the code in base64, in the URL fragment
-src/scene3d/   three.js layers, loaded on demand
-src/player.ts  playback: a tween.js Timeline, the playhead and the frame loop
-src/state.tsx  the Solid store, undo, and every action
-src/components/
+  curveTools.js    tracing easings into curves, SVG path data, sampling tracks
+  compiler.js      generateCode(doc) and parseCode(code)
+  demo.js          the starting timeline
+  share.js         share links: the code in base64, in the URL fragment
+src/lib/nimble/  the tiny declarative-reactive custom-element setup (vendored from nimble-html)
+src/           the editor as custom elements (state.js, player.js, components/), each with its own ShadowDOM CSS
+vendor/tween/  the tween.js runtime, so the editor runs from any static server with no install step
+test/web/      the same model through Web Test Runner, in a real browser with no build
 ```
 
 ### Smooth playback
 
 Playback runs at the refresh rate of the display, and a frame does as little as possible:
 
-- The playhead is **not reactive state**. `player.ts` advances it from the `requestAnimationFrame` timestamp,
-  updates the tween.js `Timeline`, and calls its listeners. No Solid computation runs during playback.
+- The playhead is **not reactive state**. `player.js` advances it from the `requestAnimationFrame` timestamp,
+  updates the tween.js `Timeline`, and calls its listeners. No framework computation runs during playback.
 - Per frame, each layer gets one `transform` and one `opacity` write (skipped when unchanged), and the playhead
   one `transform`. These are composited: nothing is laid out or painted again. Moving parts have `will-change`,
   panels have `contain`.
@@ -60,7 +59,7 @@ Playback runs at the refresh rate of the display, and a frame does as little as 
 - The frame loop only runs while playing.
 - Pointer drags are applied once per frame with the latest pointer position; the code panel and storage are
   written once, when the drag ends.
-- Edits go through a Solid store, so a change redraws only what reads the changed value.
+- Edits notify the subscribed custom elements, which re-render their templates; the templates patch only what changed.
 
 ### Scrubbing
 
@@ -94,8 +93,8 @@ The interface is styled with CSS only, to look like [Radix Themes](https://www.r
 native elements from Radix Themes's own stylesheets. Radix's components are React-only, so what is shared is
 its tokens: [Radix Colors](https://www.radix-ui.com/colors)
 (`@radix-ui/colors`: slate as `--gray-*`, indigo as `--accent-*`, plus red, green, amber) and the space, type,
-radius and shadow scales of Radix Themes, in `src/radix.css`. `scripts/radix-scales.mjs` (run by `bun run
-sync-helper`) joins each light and dark scale into `src/radix-scales.css` with `light-dark()`.
+radius and shadow scales of Radix Themes, in `src/radix.css`. The joined light and dark scales live committed in
+`src/radix-scales.css`.
 
 What would be script elsewhere is the platform here:
 

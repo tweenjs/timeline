@@ -1,7 +1,6 @@
 import {defineConfig, devices} from '@playwright/test'
 
-// E2E_MODE=dev runs against the dev server, where Solid reports mistakes that
-// the production build stays silent about.
+// E2E_MODE=dev runs against the dev server; the assembled site is tested otherwise.
 const dev = process.env.E2E_MODE === 'dev'
 const port = dev ? 5173 : 4173
 
@@ -13,7 +12,7 @@ export default defineConfig({
 	use: {baseURL: `http://localhost:${port}`, trace: 'retain-on-failure'},
 	projects: [{name: 'chromium', use: {...devices['Desktop Chrome'], viewport: {width: 1400, height: 900}}}],
 	webServer: {
-		command: dev ? 'bun run dev -- --strictPort' : 'bun run preview -- --strictPort',
+		command: dev ? 'bun run dev' : 'bun run preview',
 		port,
 		reuseExistingServer: !process.env.CI,
 	},
