@@ -1,8 +1,11 @@
-import {curve} from './curveTools'
-import {createLayer, key, presetEase, type Doc} from './types'
+import {curve} from './curveTools.js'
+import {createLayer, key, presetEase} from './types.js'
 
-/** The timeline a new editor opens with. */
-export function demo(): Doc {
+/**
+ * The timeline a new editor opens with.
+ * @returns {import('./types.js').Doc}
+ */
+export function demo() {
 	const title = createLayer(0, {name: 'Title', shape: 'text', text: 'tween.js', color: '#ffd43b', height: 44})
 	title.values = {...title.values, x: 320, y: 300}
 	title.tracks.opacity = [key(200, 0, presetEase('Quadratic.Out')), key(1000, 1)]

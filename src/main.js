@@ -10,7 +10,8 @@ import './layout.js'
 import {onKeyDown, openSharedLink, start, subscribe, ui} from './state.js'
 import './styles.css'
 
-const root = document.getElementById('root')
+const root = /** @type {HTMLElement | null} */ (document.getElementById('root'))
+if (!root) throw new Error('Missing #root')
 root.innerHTML = `
 <div id="app">
 	<timeline-menu id="menu"></timeline-menu>
@@ -27,7 +28,7 @@ root.innerHTML = `
 <timeline-dialog id="dialog-host"></timeline-dialog>
 `
 
-const app = root.querySelector('#app')
+const app = /** @type {HTMLElement | null} */ (root.querySelector('#app'))
 const stage = root.querySelector('#stage')
 const timeline = root.querySelector('#timeline')
 const inspector = root.querySelector('#inspector')
@@ -36,14 +37,16 @@ const curveHosts = () => inspector?.shadowRoot?.querySelectorAll('timeline-curve
 
 /** Mirror state the global stylesheet needs onto light-DOM hosts. */
 function mirror() {
+	if (!(app instanceof HTMLElement)) return
 	if (ui.playing) app.dataset.playing = ''
 	else delete app.dataset.playing
 	for (const host of [stage, timeline, inspector, code]) {
-		if (!host) continue
+		if (!(host instanceof HTMLElement)) continue
 		if (ui.playing) host.dataset.playing = ''
 		else delete host.dataset.playing
 	}
 	for (const curve of curveHosts()) {
+		if (!(curve instanceof Element)) continue
 		if (ui.playing) curve.setAttribute('data-playing', '')
 		else curve.removeAttribute('data-playing')
 	}

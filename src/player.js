@@ -1,6 +1,6 @@
 import {Timeline, Tween} from '@tweenjs/tween.js'
-import {easingFunction, segmentAt} from './model/curveTools'
-import {PROPS} from './model/types'
+import {easingFunction, segmentAt} from './model/curveTools.js'
+import {PROPS} from './model/types.js'
 
 /**
  * The playback engine. It is deliberately not reactive: it owns a plain
@@ -14,10 +14,10 @@ import {PROPS} from './model/types'
  * - `onSlow` listeners run at most 30 times a second while playing (and at
  *   once when paused): text and form fields nobody can read faster.
  *
- * @typedef {import('./model/types').Doc} Doc
- * @typedef {import('./model/types').Keyframe} Keyframe
- * @typedef {import('./model/types').Prop} Prop
- * @typedef {import('./model/types').EasingFn} EasingFn
+ * @typedef {import('./model/types.js').Doc} Doc
+ * @typedef {import('./model/types.js').Keyframe} Keyframe
+ * @typedef {import('./model/types.js').Prop} Prop
+ * @typedef {import('./model/curveTools.js').EasingFn} EasingFn
  */
 
 /** @typedef {(time: number) => void} FrameListener */

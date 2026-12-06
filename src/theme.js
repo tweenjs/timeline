@@ -10,13 +10,14 @@
 import {embedded} from './embed'
 
 /** @typedef {'system' | 'light' | 'dark'} Theme */
+/** @type {Theme[]} */
 export const THEMES = ['system', 'light', 'dark']
 export const THEME_KEY = 'tweenjs-timeline-editor-theme'
 
 /** @returns {Theme} */
 export function storedTheme() {
 	try {
-		const stored = localStorage.getItem(THEME_KEY)
+		const stored = /** @type {Theme | null} */ (localStorage.getItem(THEME_KEY))
 		return stored && THEMES.includes(stored) ? stored : 'system'
 	} catch {
 		return 'system'

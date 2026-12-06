@@ -1,15 +1,15 @@
-import {easingFunction, sampleTrack} from '../model/curveTools'
-import {COMP, RADIUS} from '../model/types'
-import {clamp, commit, doc, drag, locked, player, round, select, setDoc, setValue, subscribe, ui} from '../state'
+import {easingFunction, sampleTrack} from '../model/curveTools.js'
+import {COMP, RADIUS} from '../model/types.js'
+import {clamp, commit, doc, drag, locked, player, round, select, setDoc, setValue, subscribe, ui} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html, svg} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
 
-/** @typedef {import('../model/types').Layer} Layer */
-/** @typedef {import('../model/types').Prop} Prop */
-/** @typedef {import('../model/types').Keyframe} Keyframe */
-/** @typedef {import('../model/types').EasingFn} EasingFn */
-/** @typedef {import('../model/scenes').SceneCode} SceneCode */
+/** @typedef {import('../model/types.js').Layer} Layer */
+/** @typedef {import('../model/types.js').Prop} Prop */
+/** @typedef {import('../model/types.js').Keyframe} Keyframe */
+/** @typedef {import('../model/curveTools.js').EasingFn} EasingFn */
+/** @typedef {import('../model/scenes.js').SceneCode} SceneCode */
 /** @typedef {import('../scene3d/run').SceneView} SceneView */
 
 let compScale = 1
@@ -251,7 +251,7 @@ export class TimelineStage extends Base {
 			}
 		})
 		this.resizeObserver = new ResizeObserver(() => {
-			const comp = this.shadowRoot.querySelector('#comp')
+			const comp = /** @type {HTMLElement | null} */ (this.shadowRoot?.querySelector('#comp'))
 			if (comp) fit(this, comp)
 		})
 		this.resizeObserver.observe(this)
@@ -277,17 +277,19 @@ export class TimelineStage extends Base {
 		const elements = root.querySelectorAll('.shape-layer')
 		shapes.length = doc.layers.length
 		elements.forEach(element => {
-			const index = Number(element.dataset.layer)
-			shapes[index] = element
+			const el = /** @type {HTMLElement} */ (element)
+			const index = Number(el.dataset.layer)
+			shapes[index] = el
 		})
-		const comp = root.querySelector('#comp')
+		const comp = /** @type {HTMLElement | null} */ (root.querySelector('#comp'))
 		if (comp) fit(this, comp)
 		// A new canvas for every change of the scene's code: a WebGL context cannot be reused.
 		elements.forEach(element => {
-			const index = Number(element.dataset.layer)
+			const el = /** @type {HTMLElement} */ (element)
+			const index = Number(el.dataset.layer)
 			const layer = doc.layers[index]
 			const code = layer?.shape === 'three' && layer.scene ? JSON.stringify(layer.scene) : ''
-			let canvas = element.querySelector('canvas.scene3d')
+			let canvas = /** @type {HTMLCanvasElement | null} */ (element.querySelector('canvas.scene3d'))
 			if (!code) {
 				if (canvas) {
 					scenes.delete(canvas)

@@ -1,4 +1,4 @@
-import {THEMES} from '../theme'
+import {THEMES} from '../theme.js'
 import {
 	actions,
 	doc,
@@ -13,7 +13,7 @@ import {
 	togglePath,
 	ui,
 	undo,
-} from '../state'
+} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
@@ -68,7 +68,7 @@ export class TimelineTransport extends Base {
 		this.unsubscribeStore = subscribe(() => this.update())
 		// The time readout follows the playhead without being state: see player.ts.
 		this.unslow = player.onSlow(() => {
-			const element = this.shadowRoot.querySelector('#time')
+			const element = this.shadowRoot?.querySelector('#time')
 			if (!element) return
 			const text = seconds(player.time) + ' / ' + seconds(player.doc.duration)
 			if (element.textContent !== text) element.textContent = text

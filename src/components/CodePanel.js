@@ -1,5 +1,5 @@
 import {attachHighlight} from '../highlight/mirror'
-import {codeTyped, getCode, registerCode, subscribe, ui} from '../state'
+import {codeTyped, getCode, registerCode, subscribe, ui} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
@@ -16,8 +16,8 @@ export class TimelineCode extends Base {
 		this.unsubscribeStore = subscribe(() => this.update())
 		// The textarea exists once the first template has rendered (see Base).
 		queueMicrotask(() => {
-			if (this.stopped) return
-			const area = this.shadowRoot.querySelector('#code')
+			if (this.stopped || !this.shadowRoot) return
+			const area = /** @type {HTMLTextAreaElement | null} */ (this.shadowRoot.querySelector('#code'))
 			if (!area) return
 			registerCode(area)
 			this.detachHighlight = attachHighlight(area)
@@ -28,7 +28,7 @@ export class TimelineCode extends Base {
 	disconnectedCallback() {
 		this.stopped = true
 		this.unsubscribeStore?.()
-		clearTimeout(this.copyTimer)
+		window.clearTimeout(this.copyTimer)
 		this.detachHighlight()
 	}
 
@@ -47,13 +47,13 @@ export class TimelineCode extends Base {
 			await navigator.clipboard.writeText(getCode())
 			this.copyLabel = 'Copied'
 		} catch {
-			const area = this.shadowRoot.querySelector('#code')
+			const area = /** @type {HTMLTextAreaElement | null} */ (this.shadowRoot?.querySelector('#code'))
 			area?.select()
 			this.copyLabel = 'Press Ctrl+C'
 		}
 		this.update()
-		clearTimeout(this.copyTimer)
-		this.copyTimer = setTimeout(() => {
+		window.clearTimeout(this.copyTimer)
+		this.copyTimer = window.setTimeout(() => {
 			this.copyLabel = 'Copy'
 			this.update()
 		}, 1500)

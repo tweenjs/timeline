@@ -6,7 +6,7 @@
  * The sizes are CSS variables on the page, which the global stylesheet builds
  * the grid from: dragging a divider writes one variable per frame.
  */
-import {embedded} from './embed'
+import {embedded} from './embed.js'
 import {Base} from './lib/nimble/Base.js'
 import {html} from './lib/nimble/html.js'
 
@@ -81,8 +81,12 @@ const LABELS = {
  * stylesheet); the handle visuals live in the shadow root.
  */
 export class TimelineDivider extends Base {
+	/** @type {'left' | 'right' | 'bottom'} */
+	side = 'left'
+
 	connectedCallback() {
-		const side = this.getAttribute('side')
+		this.side = /** @type {'left' | 'right' | 'bottom'} */ (this.getAttribute('side'))
+		const side = this.side
 		this.setAttribute('role', 'separator')
 		this.setAttribute('tabindex', '0')
 		this.setAttribute('aria-orientation', side === 'bottom' ? 'horizontal' : 'vertical')
@@ -135,7 +139,7 @@ export class TimelineDivider extends Base {
 	}
 
 	onPointerDown = event => {
-		const side = this.getAttribute('side')
+		const side = this.side
 		if (event.button !== 0) return
 		event.preventDefault()
 		const grow = (from, to) =>
@@ -180,7 +184,7 @@ export class TimelineDivider extends Base {
 	}
 
 	onKeyDown = event => {
-		const side = this.getAttribute('side')
+		const side = this.side
 		const larger = side === 'left' ? 'ArrowRight' : side === 'right' ? 'ArrowLeft' : 'ArrowUp'
 		const smaller = side === 'left' ? 'ArrowLeft' : side === 'right' ? 'ArrowRight' : 'ArrowDown'
 		if (event.key !== larger && event.key !== smaller) return
@@ -191,7 +195,7 @@ export class TimelineDivider extends Base {
 	}
 
 	onDblClick = () => {
-		const side = this.getAttribute('side')
+		const side = this.side
 		setPanelSize(side, DEFAULTS[side])
 		this.setAttribute('aria-valuenow', String(sizes[side]))
 	}

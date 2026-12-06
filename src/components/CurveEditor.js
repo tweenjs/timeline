@@ -1,6 +1,6 @@
-import {easingFunction, insertNode} from '../model/curveTools'
+import {easingFunction, insertNode} from '../model/curveTools.js'
 import {normalizeNodes} from '../model/easingCurve.js'
-import {clamp, commit, drag, getDoc, locked, player, record, round, setCurve, setDoc, subscribe, ui} from '../state'
+import {clamp, commit, drag, getDoc, locked, player, record, round, setCurve, setDoc, subscribe, ui} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html, svg} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
@@ -11,8 +11,8 @@ const PLOT = {left: 20, width: 220, bottom: 160, unit: 100, viewWidth: 260, view
 const plotX = x => PLOT.left + x * PLOT.width
 const plotY = y => PLOT.bottom - y * PLOT.unit
 
-/** @typedef {import('../model/types').CurveNode} CurveNode */
-/** @typedef {import('../model/types').Keyframe} Keyframe */
+/** @typedef {import('../model/easingCurve.js').CurveNode} CurveNode */
+/** @typedef {import('../model/types.js').Keyframe} Keyframe */
 
 /**
  * Edits the easing of the selected keyframe by hand. The keyframe is passed
@@ -36,7 +36,7 @@ export class TimelineCurve extends Base {
 	connectedCallback() {
 		this.unsubscribeStore = subscribe(() => this.update())
 		this.unframe = player.onFrame(time => {
-			const dot = this.shadowRoot.querySelector('#curve-dot')
+			const dot = /** @type {SVGCircleElement | null} */ (this.shadowRoot?.querySelector('#curve-dot'))
 			if (!dot?.isConnected || !ui.prop) return
 			const track = player.doc.layers[ui.layer]?.tracks[ui.prop]
 			const from = track?.[ui.key]
@@ -57,7 +57,8 @@ export class TimelineCurve extends Base {
 
 	/** Pointer position in curve units. */
 	locate(pointer) {
-		const svgEl = this.shadowRoot.querySelector('#curve')
+		const svgEl = /** @type {SVGSVGElement | null} */ (this.shadowRoot?.querySelector('#curve'))
+		if (!svgEl) return {x: 0, y: 0}
 		const box = svgEl.getBoundingClientRect()
 		const scale = PLOT.viewWidth / box.width
 		return {

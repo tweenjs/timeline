@@ -1,4 +1,4 @@
-import {BASIC_SHAPES} from '../model/types'
+import {BASIC_SHAPES} from '../model/types.js'
 import {
 	STEPS,
 	addKeyframe,
@@ -18,13 +18,13 @@ import {
 	sync,
 	toggleKeyframe,
 	ui,
-} from '../state'
+} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
 
-/** @typedef {import('../model/types').Layer} Layer */
-/** @typedef {import('../model/types').Prop} Prop */
+/** @typedef {import('../model/types.js').Layer} Layer */
+/** @typedef {import('../model/types.js').Prop} Prop */
 
 /** Value fields and keyframe toggles of the visible property rows: they follow the playhead. */
 const liveRows = new Set()
@@ -357,8 +357,9 @@ export class TimelineTimeline extends Base {
 		this.unsubscribeStore = subscribe(() => this.update())
 		this.unframe = player.onFrame(time => {
 			const root = this.shadowRoot
-			const playhead = root.querySelector('#playhead')
-			const rulerHead = root.querySelector('#ruler-head')
+			if (!root) return
+			const playhead = /** @type {HTMLElement | null} */ (root.querySelector('#playhead'))
+			const rulerHead = /** @type {HTMLElement | null} */ (root.querySelector('#ruler-head'))
 			if (!playhead || !rulerHead) return
 			const x = Math.round(time * ui.zoom)
 			if (x !== lastX) {
@@ -389,8 +390,9 @@ export class TimelineTimeline extends Base {
 		})
 		this.resizeObserver = new ResizeObserver(() => {
 			const root = this.shadowRoot
+			if (!root || !(root.host instanceof HTMLElement)) return
 			panelWidth = root.host.clientWidth
-			labelWidth = root.querySelector('.row .label')?.offsetWidth ?? labelWidth
+			labelWidth = /** @type {HTMLElement | null} */ (root.querySelector('.row .label'))?.offsetWidth ?? labelWidth
 		})
 		this.resizeObserver.observe(this)
 		queueMicrotask(() => this.syncRows())
@@ -413,10 +415,11 @@ export class TimelineTimeline extends Base {
 		const root = this.shadowRoot
 		if (!root) return
 		liveRows.clear()
-		for (const row of root.querySelectorAll('.row.prop')) {
+		for (const el of root.querySelectorAll('.row.prop')) {
+			const row = /** @type {HTMLElement} */ (el)
 			const layer = Number(row.dataset.layer)
 			const prop = row.dataset.prop
-			const input = row.querySelector('input')
+			const input = /** @type {HTMLInputElement | null} */ (row.querySelector('input'))
 			const toggle = row.querySelector('[data-toggle]')
 			if (input && toggle) liveRows.add({input, toggle, layer, prop, on: false})
 		}
@@ -457,7 +460,7 @@ export class TimelineTimeline extends Base {
 			>
 				<div class="row ruler">
 					<div class="label">
-						${['rect', 'circle', 'text'].map(
+						${BASIC_SHAPES.map(
 							shape =>
 								html`<button data-add=${shape} title=${`Add a ${shape} layer`} .onclick=${() => addLayer(shape)}>
 									+ ${shape}
@@ -514,7 +517,7 @@ function layerRows(layer, index) {
 				${marks.map(time => html`<i class="mark" style=${`left:${time * ui.zoom}px`} />`)}
 			</div>
 		</div>
-		${!layer.closed ? ['x', 'y', 'scale', 'rotation', 'opacity'].map(prop => propRow(layer, index, prop)) : ''}
+		${!layer.closed ? /** @type {const} */ (['x', 'y', 'scale', 'rotation', 'opacity']).map(prop => propRow(layer, index, prop)) : ''}
 	`
 }
 

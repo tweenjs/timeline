@@ -1,4 +1,4 @@
-import {getDialog, registerDialog, subscribe, ui} from '../state'
+import {getDialog, registerDialog, subscribe, ui} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
@@ -9,7 +9,7 @@ export class TimelineDialog extends Base {
 		this.unsubscribeStore = subscribe(() => this.update())
 		// The dialog exists once the first template has rendered (see Base).
 		queueMicrotask(() => {
-			const element = this.shadowRoot.querySelector('#dialog')
+			const element = /** @type {HTMLDialogElement | null} */ (this.shadowRoot?.querySelector('#dialog'))
 			if (element) registerDialog(element)
 		})
 	}

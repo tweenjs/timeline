@@ -1,6 +1,6 @@
-import {curvePresets, easingFunction, easingNames, fitCurveNodes} from '../model/curveTools'
-import {CUBE} from '../model/scenes'
-import {RADIUS, SHAPES, presetEase} from '../model/types'
+import {curvePresets, easingFunction, easingNames, fitCurveNodes} from '../model/curveTools.js'
+import {CUBE} from '../model/scenes.js'
+import {RADIUS, SHAPES, presetEase} from '../model/types.js'
 import {
 	SNAP,
 	STEPS,
@@ -18,7 +18,7 @@ import {
 	sync,
 	toggleKeyframe,
 	ui,
-} from '../state'
+} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
@@ -28,7 +28,7 @@ import './CurveEditor.js'
 const families = {}
 for (const name of easingNames) (families[name.split('.')[0]] ??= []).push(name)
 
-/** @param {(layer: import('../model/types').Layer) => void} edit */
+/** @param {(layer: import('../model/types.js').Layer) => void} edit */
 function editLayer(edit) {
 	const index = ui.layer
 	change(draft => edit(draft.layers[index]))
@@ -36,7 +36,7 @@ function editLayer(edit) {
 
 const size = value => Math.max(1, +value || 1)
 
-/** @param {{layer: import('../model/types').Layer}} props */
+/** @param {{layer: import('../model/types.js').Layer}} props */
 function layerFields(props) {
 	const layer = props.layer
 	return html`
@@ -158,7 +158,7 @@ function layerFields(props) {
 	`
 }
 
-/** @param {(keyframe: import('../model/types').Keyframe) => void} edit */
+/** @param {(keyframe: import('../model/types.js').Keyframe) => void} edit */
 function editKeyframe(edit) {
 	const {layer, prop, key} = ui
 	if (prop) change(draft => edit(draft.layers[layer].tracks[prop][key]))

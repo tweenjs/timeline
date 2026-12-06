@@ -1262,7 +1262,7 @@ void main() {
 
 		dispose() {
 			this.scene.traverse(object => {
-				const mesh = object
+				const mesh = /** @type {any} */ (object)
 				mesh.geometry?.dispose()
 				for (const material of [mesh.material].flat()) {
 					if (!material) continue

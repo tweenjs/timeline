@@ -29,4 +29,4 @@ export const embedded = embedView !== null
 export const embedQuery = query
 
 // Which part of the editor to show: a rule in styles.css for each.
-if (embedded) document.documentElement.dataset.embed = embedView
+if (embedded && embedView !== null) document.documentElement.dataset.embed = embedView

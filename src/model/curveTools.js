@@ -1,24 +1,31 @@
 import {Easing} from '@tweenjs/tween.js'
-import {cubicBezierNodes, curveEasing, normalizeNodes, type CurveNode} from './easingCurve.js'
-import {LINEAR, presetEase, type Ease, type Keyframe} from './types'
+import {cubicBezierNodes, curveEasing, normalizeNodes} from './easingCurve.js'
+import {LINEAR, presetEase} from './types.js'
 
-export type EasingFn = (amount: number) => number
+/**
+ * @typedef {(amount: number) => number} EasingFn
+ * @typedef {import('./easingCurve.js').CurveNode} CurveNode
+ * @typedef {import('./types.js').Ease} Ease
+ * @typedef {import('./types.js').Keyframe} Keyframe
+ */
 
 const MIN_GAP = 0.01
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 
 // ---------------------------------------------------------------------------
 // Built-in easings
 // ---------------------------------------------------------------------------
 
-/** Names of the tween.js easings, f.e. `Quadratic.InOut`. */
-export const easingNames: string[] = []
-export const easingByName = new Map<string, EasingFn>()
-export const nameByEasing = new Map<EasingFn, string>()
+/** Names of the tween.js easings, f.e. `Quadratic.InOut`. @type {string[]} */
+export const easingNames = []
+/** @type {Map<string, EasingFn>} */
+export const easingByName = new Map()
+/** @type {Map<EasingFn, string>} */
+export const nameByEasing = new Map()
 
 for (const [family, group] of Object.entries(Easing)) {
 	if (typeof group !== 'object') continue
-	for (const [name, easing] of Object.entries(group as Record<string, EasingFn>)) {
+	for (const [name, easing] of Object.entries(group)) {
 		const fullName = family + '.' + name
 		easingByName.set(fullName, easing)
 		nameByEasing.set(easing, family === 'Linear' ? LINEAR : fullName)
@@ -26,8 +33,8 @@ for (const [family, group] of Object.entries(Easing)) {
 	}
 }
 
-/** The easing function for a keyframe's `ease`. */
-export function easingFunction(ease: Ease): EasingFn {
+/** The easing function for a keyframe's `ease`. @param {Ease} ease @returns {EasingFn} */
+export function easingFunction(ease) {
 	if (ease.type !== 'curve') return easingByName.get(ease.name) ?? Easing.Linear.None
 
 	// Building a curve's lookup table takes thousands of steps, and a document
@@ -41,25 +48,30 @@ export function easingFunction(ease: Ease): EasingFn {
 	return easing
 }
 
-const curveCache = new Map<string, EasingFn>()
+/** @type {Map<string, EasingFn>} */
+const curveCache = new Map()
 
-/** The `ease` of an easing function found in code. Unknown functions are traced. */
-export function easeOf(easing: unknown, onTraced?: () => void): Ease {
+/**
+ * The `ease` of an easing function found in code. Unknown functions are traced.
+ * @param {unknown} easing @param {(() => void)} [onTraced] @returns {Ease}
+ */
+export function easeOf(easing, onTraced) {
 	if (typeof easing !== 'function') throw new Error('easing expects a function.')
-	const name = nameByEasing.get(easing as EasingFn)
+	const fn = /** @type {EasingFn} */ (easing)
+	const name = nameByEasing.get(fn)
 	if (name) return presetEase(name)
-	const nodes = (easing as {nodes?: CurveNode[]}).nodes
+	const nodes = /** @type {{nodes?: CurveNode[]}} */ (fn).nodes
 	if (nodes) return {type: 'curve', nodes: nodes.map(node => ({...node}))}
 	onTraced?.()
-	return {type: 'curve', nodes: fitCurveNodes(easing as EasingFn)}
+	return {type: 'curve', nodes: fitCurveNodes(fn)}
 }
 
 // ---------------------------------------------------------------------------
 // Sampling keyframes
 // ---------------------------------------------------------------------------
 
-/** Index of the segment of `track` that contains `time`, or -1 outside of them. */
-export function segmentAt(track: Keyframe[], time: number): number {
+/** Index of the segment of `track` that contains `time`, or -1 outside of them. @param {Keyframe[]} track @param {number} time @returns {number} */
+export function segmentAt(track, time) {
 	if (track.length < 2 || time < track[0].t || time >= track[track.length - 1].t) return -1
 	let i = 0
 	while (track[i + 1].t <= time) i++
@@ -69,8 +81,9 @@ export function segmentAt(track: Keyframe[], time: number): number {
 /**
  * The value of a track at `time`. `easings` holds the easing function of each
  * segment (see `trackEasings`). `fallback` is the value without keyframes.
+ * @param {Keyframe[]} track @param {EasingFn[]} easings @param {number} time @param {number} fallback @returns {number}
  */
-export function sampleTrack(track: Keyframe[], easings: EasingFn[], time: number, fallback: number): number {
+export function sampleTrack(track, easings, time, fallback) {
 	if (!track.length) return fallback
 	if (time <= track[0].t) return track[0].v
 	const i = segmentAt(track, time)
@@ -80,7 +93,8 @@ export function sampleTrack(track: Keyframe[], easings: EasingFn[], time: number
 	return from.v + (to.v - from.v) * easings[i]((time - from.t) / (to.t - from.t))
 }
 
-export function trackEasings(track: Keyframe[]): EasingFn[] {
+/** @param {Keyframe[]} track @returns {EasingFn[]} */
+export function trackEasings(track) {
 	return track.slice(0, -1).map(keyframe => easingFunction(keyframe.ease))
 }
 
@@ -88,7 +102,8 @@ export function trackEasings(track: Keyframe[]): EasingFn[] {
 // Curve tool
 // ---------------------------------------------------------------------------
 
-export const curvePresets: Record<string, () => CurveNode[]> = {
+/** @type {Record<string, () => CurveNode[]>} */
+export const curvePresets = {
 	Linear: () => cubicBezierNodes(0.33, 0.33, 0.67, 0.67),
 	Ease: () => cubicBezierNodes(0.25, 0.1, 0.25, 1),
 	'Ease in': () => cubicBezierNodes(0.55, 0, 1, 0.45),
@@ -105,7 +120,8 @@ export const curvePresets: Record<string, () => CurveNode[]> = {
 	],
 }
 
-export function curve(name: string): Ease {
+/** @param {string} name @returns {Ease} */
+export function curve(name) {
 	return {type: 'curve', nodes: curvePresets[name]()}
 }
 
@@ -114,11 +130,12 @@ export function curve(name: string): Ease {
  *
  * Nodes go where the function has a corner (f.e. each bounce), then where the
  * curve is furthest off, until it stays within `tolerance` of the function.
+ * @param {EasingFn} easing @param {number} [tolerance] @param {number} [maxNodes] @returns {CurveNode[]}
  */
-export function fitCurveNodes(easing: EasingFn, tolerance = 0.01, maxNodes = 16): CurveNode[] {
+export function fitCurveNodes(easing, tolerance = 0.01, maxNodes = 16) {
 	const step = 1 / 2000
-	const slope = (from: number, to: number) => (easing(to) - easing(from)) / (to - from)
-	const bend = (x: number) => Math.abs(slope(x, x + step) - slope(x - step, x))
+	const slope = (from, to) => (easing(to) - easing(from)) / (to - from)
+	const bend = x => Math.abs(slope(x, x + step) - slope(x - step, x))
 
 	// Corners: where the slope jumps between two neighbouring steps.
 	const stops = [0]
@@ -135,7 +152,7 @@ export function fitCurveNodes(easing: EasingFn, tolerance = 0.01, maxNodes = 16)
 		// keeps near vertical slopes (f.e. Circular) from overshooting.
 		const nodes = stops.map((x, i) => {
 			const y = easing(x)
-			const handle = (reach: number, toX: number, direction: number) => {
+			const handle = (reach, toX, direction) => {
 				if (!reach) return [0, 0]
 				const rise = reach * slope(Math.min(x, toX), Math.max(x, toX))
 				const limit = Math.max(0.1, Math.abs(easing(x + direction * reach * 3) - y))
@@ -170,8 +187,9 @@ export function fitCurveNodes(easing: EasingFn, tolerance = 0.01, maxNodes = 16)
 /**
  * Inserts a node at `x` without changing the shape much: the node sits on the
  * curve and its handles follow the local slope. Returns the new node's index.
+ * @param {CurveNode[]} nodes @param {number} x @returns {number}
  */
-export function insertNode(nodes: CurveNode[], x: number): number {
+export function insertNode(nodes, x) {
 	const easing = curveEasing(nodes)
 	x = clamp(x, MIN_GAP, 1 - MIN_GAP)
 
@@ -192,14 +210,15 @@ export function insertNode(nodes: CurveNode[], x: number): number {
 // SVG path data (the `owneasing` package draws easings this way)
 // ---------------------------------------------------------------------------
 
-const fixed = (value: number) => String(+value.toFixed(2))
+const fixed = value => String(+value.toFixed(2))
 
 /**
  * A curve as SVG path data in a 100 x 100 box, the form `OwnEasing(d)` takes:
  * progress runs left to right, and the value from the bottom (0) to the top (1).
+ * @param {CurveNode[]} nodes @returns {string}
  */
-export function nodesToPath(nodes: CurveNode[]): string {
-	const point = (x: number, y: number) => fixed(x * 100) + ',' + fixed((1 - y) * 100)
+export function nodesToPath(nodes) {
+	const point = (x, y) => fixed(x * 100) + ',' + fixed((1 - y) * 100)
 	let path = 'M' + point(nodes[0].x, nodes[0].y)
 	for (let i = 0; i < nodes.length - 1; i++) {
 		const a = nodes[i]
@@ -209,14 +228,20 @@ export function nodesToPath(nodes: CurveNode[]): string {
 	return path
 }
 
-/** Reads SVG path data (M, L, H, V, C, S, Q, T; absolute or relative) as a curve. */
-export function pathToNodes(d: string, width = 100, height = 100): CurveNode[] {
+/**
+ * Reads SVG path data (M, L, H, V, C, S, Q, T; absolute or relative) as a curve.
+ * @param {string} d @param {number} [width] @param {number} [height] @returns {CurveNode[]}
+ */
+export function pathToNodes(d, width = 100, height = 100) {
 	const tokens = String(d).match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? []
-	type Point = [number, number]
-	const beziers: Array<[Point, Point, Point, Point]> = []
+	/** @typedef {[number, number]} Point */
+	/** @type {Array<[Point, Point, Point, Point]>} */
+	const beziers = []
 	let command = ''
-	let current: Point = [0, 0]
-	let lastControl: Point | null = null
+	/** @type {Point} */
+	let current = [0, 0]
+	/** @type {Point | null} */
+	let lastControl = null
 	let i = 0
 
 	const read = () => {
@@ -228,12 +253,17 @@ export function pathToNodes(d: string, width = 100, height = 100): CurveNode[] {
 	while (i < tokens.length) {
 		if (/[a-zA-Z]/.test(tokens[i])) command = tokens[i++]
 		const relative = command === command.toLowerCase()
-		const base: Point = relative ? current : [0, 0]
-		const point = (): Point => [base[0] + read(), base[1] + read()]
+		/** @type {Point} */
+		const base = relative ? current : [0, 0]
+		/** @type {() => Point} */
+		const point = () => [base[0] + read(), base[1] + read()]
 		const from = current
-		let c1: Point
-		let c2: Point
-		let to: Point
+		/** @type {Point} */
+		let c1
+		/** @type {Point} */
+		let c2
+		/** @type {Point} */
+		let to
 
 		switch (command.toUpperCase()) {
 			case 'M':
@@ -270,7 +300,7 @@ export function pathToNodes(d: string, width = 100, height = 100): CurveNode[] {
 				break
 			case 'Q':
 			case 'T': {
-				const q: Point =
+				const q =
 					command.toUpperCase() === 'Q'
 						? point()
 						: lastControl
@@ -295,9 +325,10 @@ export function pathToNodes(d: string, width = 100, height = 100): CurveNode[] {
 
 	if (!beziers.length) throw new Error('This easing path has no segments.')
 
-	const x = (value: number) => value / width
-	const y = (value: number) => 1 - value / height
-	const nodes: CurveNode[] = [{x: x(beziers[0][0][0]), y: y(beziers[0][0][1]), ix: 0, iy: 0, ox: 0, oy: 0}]
+	const x = value => value / width
+	const y = value => 1 - value / height
+	/** @type {CurveNode[]} */
+	const nodes = [{x: x(beziers[0][0][0]), y: y(beziers[0][0][1]), ix: 0, iy: 0, ox: 0, oy: 0}]
 
 	for (const [from, c1, c2, to] of beziers) {
 		const previous = nodes[nodes.length - 1]

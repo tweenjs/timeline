@@ -1,5 +1,4 @@
-import {normalizeDoc} from './compiler'
-import type {Doc} from './types'
+import {normalizeDoc} from './compiler.js'
 
 /**
  * A shared link is the page's address and, as its fragment, the code of the
@@ -13,10 +12,12 @@ import type {Doc} from './types'
  * Code is run to become a timeline, so the editor asks before it opens a link.
  *
  * Links made before this (`#t=…`: the document as deflated JSON) still open.
+ *
+ * @typedef {import('./types.js').Doc} Doc
  */
 
-/** The code of a link, as base64 of its UTF-8 bytes. */
-export function encodeCode(code: string): string {
+/** The code of a link, as base64 of its UTF-8 bytes. @param {string} code @returns {string} */
+export function encodeCode(code) {
 	const bytes = new TextEncoder().encode(code)
 	let binary = ''
 	// In pieces: a long argument list overflows the stack.
@@ -24,8 +25,8 @@ export function encodeCode(code: string): string {
 	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-/** The code in a link's fragment. Throws when it is not base64 of text. */
-export function decodeCode(text: string): string {
+/** The code in a link's fragment. Throws when it is not base64 of text. @param {string} text @returns {string} */
+export function decodeCode(text) {
 	if (text.length > LIMIT * 1.4) throw new Error('The shared code is too large.')
 	// Some apps escape the fragment, or break it over lines.
 	try {
@@ -33,7 +34,7 @@ export function decodeCode(text: string): string {
 	} catch {}
 	text = text.replace(/\s+/g, '')
 	if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(text)) throw new Error('The link does not hold base64.')
-	let binary: string
+	let binary
 	try {
 		binary = atob(text.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, ''))
 	} catch {
@@ -47,15 +48,18 @@ export function decodeCode(text: string): string {
 	}
 }
 
-export function shareUrl(code: string): string {
+/** @param {string} code @returns {string} */
+export function shareUrl(code) {
 	return location.origin + location.pathname + location.search + '#' + encodeCode(code)
 }
 
 const LIMIT = 2_000_000 // bytes of JSON
 
-async function pipe(bytes: Uint8Array, transform: GenericTransformStream): Promise<Uint8Array> {
-	const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(transform).getReader()
-	const chunks: Uint8Array[] = []
+/** @param {Uint8Array<ArrayBuffer>} bytes @param {GenericTransformStream} transform */
+async function pipe(bytes, transform) {
+	const reader = new Blob([bytes]).stream().pipeThrough(transform).getReader()
+	/** @type {Uint8Array<ArrayBuffer>[]} */
+	const chunks = []
 	let size = 0
 	for (;;) {
 		const {done, value} = await reader.read()
@@ -64,10 +68,11 @@ async function pipe(bytes: Uint8Array, transform: GenericTransformStream): Promi
 		if (size > LIMIT) throw new Error('The shared timeline is too large.')
 		chunks.push(value)
 	}
-	return new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer())
+	return new Uint8Array(await new Blob(chunks).arrayBuffer())
 }
 
-export async function encodeDoc(doc: Doc): Promise<string> {
+/** @param {Doc} doc @returns {Promise<string>} */
+export async function encodeDoc(doc) {
 	const json = new TextEncoder().encode(JSON.stringify(doc))
 	const compress = 'CompressionStream' in globalThis
 	const bytes = compress ? await pipe(json, new CompressionStream('deflate-raw')) : json
@@ -76,11 +81,12 @@ export async function encodeDoc(doc: Doc): Promise<string> {
 	return (compress ? 'z' : 'j') + btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-export async function decodeDoc(text: string): Promise<Doc> {
+/** @param {string} text @returns {Promise<Doc>} */
+export async function decodeDoc(text) {
 	if (text.length > LIMIT) throw new Error('The shared timeline is too large.')
 	const binary = atob(text.slice(1).replace(/-/g, '+').replace(/_/g, '/'))
 	let bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
-	if (text[0] === 'z') bytes = (await pipe(bytes, new DecompressionStream('deflate-raw'))) as Uint8Array<ArrayBuffer>
+	if (text[0] === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'))
 	// A link is not from this editor: it may not bring code along as data.
 	return normalizeDoc(JSON.parse(new TextDecoder().decode(bytes)), false)
 }

@@ -1,4 +1,4 @@
-import {actions} from '../state'
+import {actions} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
@@ -84,7 +84,10 @@ function menuItem(item, root) {
 				href=${item.href}
 				target="_blank"
 				rel="noopener"
-				.onclick=${event => event.currentTarget.closest('[popover]')?.hidePopover()}
+				.onclick=${event => {
+					const host = event.currentTarget instanceof HTMLElement ? event.currentTarget.closest('[popover]') : null
+					if (host instanceof HTMLElement) host.hidePopover()
+				}}
 			>
 				${item.label} <small>${item.hint ?? ''}</small>
 			</a>
@@ -120,7 +123,7 @@ export class TimelineMenu extends Base {
 
 	/** The menus that are open: only the ones this bar opens. */
 	openMenus() {
-		const bar = this.shadowRoot.querySelector('#menu')
+		const bar = this.shadowRoot?.querySelector('#menu')
 		return bar ? bar.querySelectorAll(':scope > .menu > .menu-items:popover-open') : []
 	}
 
@@ -130,14 +133,14 @@ export class TimelineMenu extends Base {
 	 * out of the bar and the menus they all close. Nothing opens by hover alone.
 	 */
 	onPointerOver = event => {
-		const title = event.target.closest?.('.menu-title')
+		const title = event.target instanceof Element ? event.target.closest('.menu-title') : null
 		if (!title || !this.openMenus().length) return
 		const menu = title.nextElementSibling
-		if (menu && !menu.matches(':popover-open')) menu.showPopover()
+		if (menu instanceof HTMLElement && !menu.matches(':popover-open')) menu.showPopover()
 	}
 
 	onPointerLeave = () => {
-		for (const menu of this.openMenus()) menu.hidePopover()
+		for (const menu of this.openMenus()) if (menu instanceof HTMLElement) menu.hidePopover()
 	}
 
 	template() {

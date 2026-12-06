@@ -1,12 +1,12 @@
 import {VERSION} from '@tweenjs/tween.js'
-import {embedded, embedQuery} from './embed'
+import {embedded, embedQuery} from './embed.js'
 import {html} from './lib/nimble/html.js'
-import {generateCode, normalizeDoc, parseCode, syntaxProblem} from './model/compiler'
-import {decodeCode, decodeDoc, shareUrl} from './model/share'
-import {demo} from './model/demo'
-import {COMP, PROPS, createLayer, keyframeTimes, presetEase} from './model/types'
-import {Player} from './player'
-import {saveTheme, storedTheme} from './theme'
+import {generateCode, normalizeDoc, parseCode, syntaxProblem} from './model/compiler.js'
+import {decodeCode, decodeDoc, shareUrl} from './model/share.js'
+import {demo} from './model/demo.js'
+import {COMP, PROPS, createLayer, keyframeTimes, presetEase} from './model/types.js'
+import {Player} from './player.js'
+import {saveTheme, storedTheme} from './theme.js'
 
 /**
  * Editor state and every action on it. Plain objects, no framework.
@@ -18,12 +18,12 @@ import {saveTheme, storedTheme} from './theme'
  * - `player` owns the playhead. Nothing that changes on every frame is
  *   state (see player.ts): frame listeners write to the DOM directly.
  *
- * @typedef {import('./model/types').Doc} Doc
- * @typedef {import('./model/types').Keyframe} Keyframe
- * @typedef {import('./model/types').Prop} Prop
- * @typedef {import('./model/types').Shape} Shape
- * @typedef {import('./model/types').CurveNode} CurveNode
- * @typedef {import('./model/compiler').Parsed} Parsed
+ * @typedef {import('./model/types.js').Doc} Doc
+ * @typedef {import('./model/types.js').Keyframe} Keyframe
+ * @typedef {import('./model/types.js').Prop} Prop
+ * @typedef {import('./model/types.js').Shape} Shape
+ * @typedef {import('./model/easingCurve.js').CurveNode} CurveNode
+ * @typedef {import('./model/compiler.js').Parsed} Parsed
  */
 
 export const STORAGE_KEY = 'tweenjs-timeline-editor-v1'
@@ -77,7 +77,7 @@ export const ui = {
 	 * `prop` and `key` are unset (null / -1) when only a layer is selected.
 	 */
 	layer: -1,
-	/** @type {string | null} */
+	/** @type {Prop | null} */
 	prop: null,
 	key: -1,
 	/** Pixels per millisecond in the timeline panel. */
@@ -491,7 +491,7 @@ export function setZoom(zoom) {
 	sync()
 }
 
-/** @param {import('./theme').Theme} theme */
+/** @param {import('./theme.js').Theme} theme */
 export function setTheme(theme) {
 	saveTheme(theme)
 	setUi(state => {
@@ -1024,7 +1024,7 @@ function applyEmbed() {
 
 	const layer = current.layers.findIndex(item => item.name === query.get('select'))
 	if (layer !== -1) {
-		const prop = query.get('prop')
+		const prop = /** @type {Prop | null} */ (query.get('prop'))
 		select(layer, prop && PROPS.includes(prop) ? prop : null, prop ? Number(query.get('key') ?? 0) : -1)
 	}
 	const seek = query.get('seek')
@@ -1041,7 +1041,7 @@ function applyEmbed() {
 			const open = [...(menu?.shadowRoot?.querySelectorAll('.menu-title') ?? [])].find(
 				item => item.textContent === title,
 			)
-			open?.nextElementSibling?.showPopover?.()
+			;/** @type {HTMLElement | null} */ (open?.nextElementSibling)?.showPopover?.()
 		})
 	}
 }

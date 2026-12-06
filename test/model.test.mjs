@@ -1,5 +1,5 @@
 // Model tests: the compiler and the demo document, without a browser.
-// Run with `npm run test-model`. Vite loads the TypeScript modules.
+// Run with `npm run test-model`. Vite loads the plain ES modules.
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createServer} from 'vite'
@@ -7,11 +7,11 @@ import {createServer} from 'vite'
 const server = await createServer({server: {middlewareMode: true}, appType: 'custom', logLevel: 'error'})
 const load = path => server.ssrLoadModule(path)
 
-const {generateCode, parseCode, normalizeDoc} = await load('/src/model/compiler.ts')
-const {demo} = await load('/src/model/demo.ts')
-const {fitCurveNodes, nodesToPath, pathToNodes, easingByName, curvePresets} = await load('/src/model/curveTools.ts')
+const {generateCode, parseCode, normalizeDoc} = await load('/src/model/compiler.js')
+const {demo} = await load('/src/model/demo.js')
+const {fitCurveNodes, nodesToPath, pathToNodes, easingByName, curvePresets} = await load('/src/model/curveTools.js')
 const {curveEasing, cubicBezier} = await load('/src/model/easingCurve.js')
-const {encodeDoc, decodeDoc, encodeCode, decodeCode} = await load('/src/model/share.ts')
+const {encodeDoc, decodeDoc, encodeCode, decodeCode} = await load('/src/model/share.js')
 
 test.after(() => server.close())
 

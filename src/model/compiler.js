@@ -1,19 +1,8 @@
 import {Easing, Timeline, Tween} from '@tweenjs/tween.js'
 import {cubicBezier, curveEasing} from './easingCurve.js'
-import {easeOf, easingByName, nameByEasing, pathToNodes} from './curveTools'
-import {BLACK_HOLE, CUBE, isThreeImport, sameScene, threeImports, type SceneCode} from './scenes'
-import {
-	LINEAR,
-	PROPS,
-	RADIUS,
-	createLayer,
-	keyframeTimes,
-	presetEase,
-	type Doc,
-	type Ease,
-	type Layer,
-	type Prop,
-} from './types'
+import {easeOf, easingByName, nameByEasing, pathToNodes} from './curveTools.js'
+import {BLACK_HOLE, CUBE, isThreeImport, sameScene, threeImports} from './scenes.js'
+import {LINEAR, PROPS, RADIUS, createLayer, keyframeTimes, presetEase} from './types.js'
 
 /**
  * Timeline <-> code compiler.
@@ -24,24 +13,33 @@ import {
  *   code may be written freely (loops, labels, nested timelines, ...).
  *
  * Generated code is a tween.js module with one plain object per layer.
+ *
+ * @typedef {import('./types.js').Doc} Doc
+ * @typedef {import('./types.js').Ease} Ease
+ * @typedef {import('./curveTools.js').EasingFn} EasingFn
+ * @typedef {import('./types.js').Keyframe} Keyframe
+ * @typedef {import('./types.js').Layer} Layer
+ * @typedef {import('./types.js').Prop} Prop
+ * @typedef {import('./scenes.js').SceneCode} SceneCode
+ * @typedef {{doc: Doc, warnings: string[]}} Parsed
  */
-
-export type Parsed = {doc: Doc; warnings: string[]}
 
 // ---------------------------------------------------------------------------
 // Printing
 // ---------------------------------------------------------------------------
 
-export function number(value: number): string {
+/** @param {number} value @returns {string} */
+export function number(value) {
 	return String(+value.toFixed(3))
 }
 
-export function string(value: unknown): string {
+/** @param {unknown} value @returns {string} */
+export function string(value) {
 	return "'" + String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n') + "'"
 }
 
-/** A unique JavaScript identifier per layer, derived from its name. */
-export function identifiers(layers: Layer[], reserved: string[] = []): string[] {
+/** A unique JavaScript identifier per layer, derived from its name. @param {Layer[]} layers @param {string[]} [reserved] @returns {string[]} */
+export function identifiers(layers, reserved = []) {
 	const taken = new Set(['layers', 'duration', 'timeline', 'tweens', 'tween', ...reserved])
 	return layers.map(layer => {
 		const words = layer.name.match(/[A-Za-z0-9]+/g) ?? []
@@ -59,16 +57,17 @@ export function identifiers(layers: Layer[], reserved: string[] = []): string[] 
 	})
 }
 
-export type Span = {start: number; duration: number; ease: Ease | null; values: Array<[Prop, number, number]>}
+/** @typedef {{start: number, duration: number, ease: Ease | null, values: Array<[Prop, number, number]>}} Span */
 
 /**
  * The tweens of one layer: one per pair of neighbouring keyframes, as
  * `[prop, from, to]` values. Properties that move over the same time span with
  * the same easing share a span. A lone keyframe has no motion, but a
  * zero-length span keeps it in the code so it survives the round trip.
+ * @param {Layer} layer @param {readonly Prop[]} [props] @returns {Span[]}
  */
-export function layerSpans(layer: Layer, props: readonly Prop[] = PROPS): Span[] {
-	const spans = new Map<string, Span>()
+export function layerSpans(layer, props = PROPS) {
+	const spans = new Map()
 
 	for (const prop of props) {
 		const track = layer.tracks[prop]
@@ -77,8 +76,12 @@ export function layerSpans(layer: Layer, props: readonly Prop[] = PROPS): Span[]
 		for (const [from, to] of pairs) {
 			const ease = from === to ? null : from.ease
 			const id = from.t + '|' + to.t + '|' + JSON.stringify(ease)
-			if (!spans.has(id)) spans.set(id, {start: from.t, duration: to.t - from.t, ease, values: []})
-			spans.get(id)!.values.push([prop, from.v, to.v])
+			let span = spans.get(id)
+			if (!span) {
+				span = {start: from.t, duration: to.t - from.t, ease, values: []}
+				spans.set(id, span)
+			}
+			span.values.push([prop, from.v, to.v])
 		}
 	}
 
@@ -89,20 +92,22 @@ export function layerSpans(layer: Layer, props: readonly Prop[] = PROPS): Span[]
  * The code of the three.js scenes of a document: what they import, the
  * functions themselves, and the name of each layer's function. A function
  * that has a name is written as it is; others are given one.
+ * @typedef {{imports: string[], lines: string[], names: Map<number, string>}} Scenes
  */
-export type Scenes = {imports: string[]; lines: string[]; names: Map<number, string>}
 
 const FUNCTION_NAME = /^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/
 
-/** The names scene functions are declared with: layers must not take them. */
-export function sceneFunctionNames(doc: Doc): string[] {
+/** The names scene functions are declared with: layers must not take them. @param {Doc} doc @returns {string[]} */
+export function sceneFunctionNames(doc) {
 	return doc.layers.flatMap(layer => layer.scene?.source.match(FUNCTION_NAME)?.[1] ?? [])
 }
 
-export function sceneCode(doc: Doc, taken: string[]): Scenes {
-	const scenes: Scenes = {imports: [], lines: [], names: new Map()}
+/** @param {Doc} doc @param {string[]} taken @returns {Scenes} */
+export function sceneCode(doc, taken) {
+	/** @type {Scenes} */
+	const scenes = {imports: [], lines: [], names: new Map()}
 	const used = new Set(taken)
-	const declared = new Map<string, string>()
+	const declared = new Map()
 	doc.layers.forEach((layer, i) => {
 		const scene = layer.scene
 		if (layer.shape !== 'three' || !scene) return
@@ -127,9 +132,9 @@ export function sceneCode(doc: Doc, taken: string[]): Scenes {
 	return scenes
 }
 
-/** The plain objects the layers are in code: their look, then their starting values. */
-export function layerObjects(doc: Doc, names: string[], scenes?: Scenes): string[] {
-	const lines: string[] = []
+/** The plain objects the layers are in code: their look, then their starting values. @param {Doc} doc @param {string[]} names @param {Scenes} [scenes] @returns {string[]} */
+export function layerObjects(doc, names, scenes) {
+	const lines = []
 	doc.layers.forEach((layer, i) => {
 		// A keyframed property starts from its first keyframe.
 		const values = PROPS.map(prop => {
@@ -151,7 +156,8 @@ export function layerObjects(doc: Doc, names: string[], scenes?: Scenes): string
 	return lines
 }
 
-function easeCode(ease: Ease | null): string {
+/** @param {Ease | null} ease @returns {string} */
+function easeCode(ease) {
 	if (!ease) return ''
 	if (ease.type === 'preset') return ease.name === LINEAR ? '' : `.easing(Easing.${ease.name})`
 	const nodes = ease.nodes
@@ -163,12 +169,12 @@ function easeCode(ease: Ease | null): string {
 	return `.easing(curveEasing([${rows.join(', ')}]))`
 }
 
-/** Timeline -> tween.js code. */
-export function generateCode(doc: Doc): string {
+/** Timeline -> tween.js code. @param {Doc} doc @returns {string} */
+export function generateCode(doc) {
 	const reserved = ['Tween', 'Timeline', 'Easing', 'cubicBezier', 'curveEasing', 'THREE', ...sceneFunctionNames(doc)]
 	const names = identifiers(doc.layers, reserved)
 	const scenes = sceneCode(doc, [...reserved, ...names])
-	const tweens: string[] = []
+	const tweens = []
 
 	doc.layers.forEach((layer, i) => {
 		const spans = layerSpans(layer)
@@ -194,12 +200,13 @@ export function generateCode(doc: Doc): string {
 // Running code
 // ---------------------------------------------------------------------------
 
-export function unsupported(what: string): Error {
+/** @param {string} what @returns {Error} */
+export function unsupported(what) {
 	return new Error(what + ' is not supported by the timeline editor.')
 }
 
-/** `OwnEasing(d)` from the `owneasing` package: an easing drawn as SVG path data. */
-export function ownEasing(d: string, _accuracy?: number, width = 100, height = 100) {
+/** `OwnEasing(d)` from the `owneasing` package: an easing drawn as SVG path data. @param {string} d @param {number} [_accuracy] @param {number} [width] @param {number} [height] @returns {EasingFn} */
+export function ownEasing(d, _accuracy, width = 100, height = 100) {
 	return curveEasing(pathToNodes(d, width, height))
 }
 
@@ -215,8 +222,9 @@ export const commonScope = {
 /**
  * Runs a module as a function body: imports are stripped (the names come from
  * `scope` instead) and exports are read back as plain variables.
+ * @param {string} code @returns {string}
  */
-function moduleBody(code: string): string {
+function moduleBody(code) {
 	return code
 		.replace(/^[ \t]*import\s[^;'"]*?['"][^'"]*['"][ \t]*;?/gm, '')
 		.replace(/^[ \t]*import\s*['"][^'"]*['"][ \t]*;?/gm, '')
@@ -224,18 +232,19 @@ function moduleBody(code: string): string {
 		.replace(/\bexport\s+(?=const|let|var|function|class)/g, '')
 }
 
-/** Whether code is well-formed JavaScript, without running any of it. Returns the problem, or nothing. */
-export function syntaxProblem(code: string): string | undefined {
+/** Whether code is well-formed JavaScript, without running any of it. Returns the problem, or nothing. @param {string} code @returns {string | undefined} */
+export function syntaxProblem(code) {
 	try {
 		new Function(`'use strict'\nconst exported = {}\n${moduleBody(code)}`)
 	} catch (error) {
-		return (error as Error).message
+		return error.message
 	}
 }
 
-export function runModule(code: string, scope: Record<string, unknown>, exports: string[]): Record<string, unknown> {
+/** @param {string} code @param {Record<string, unknown>} scope @param {string[]} exports @returns {Record<string, unknown>} */
+export function runModule(code, scope, exports) {
 	const body = moduleBody(code)
-	const read = (name: string) => `${name}: typeof ${name} === 'undefined' ? exported.${name} : ${name}`
+	const read = name => `${name}: typeof ${name} === 'undefined' ? exported.${name} : ${name}`
 	const run = new Function(
 		...Object.keys(scope),
 		`'use strict'\nconst exported = {}\n${body}\nreturn {${exports.map(read).join(', ')}}`,
@@ -247,30 +256,21 @@ export function runModule(code: string, scope: Record<string, unknown>, exports:
 // Recorded tweens -> document
 // ---------------------------------------------------------------------------
 
-/** One tween as a dialect recorded it. `start` is in absolute milliseconds. */
-export type Clip = {
-	target: unknown
-	values: Record<string, unknown>
-	/** Explicit starting values (Kute.js `fromTo`). Without it, a tween starts from wherever the property is. */
-	from?: Record<string, unknown>
-	start: number
-	duration: number
-	easing: unknown
-}
+/**
+ * One tween as a dialect recorded it. `start` is in absolute milliseconds.
+ * @typedef {{target: unknown, values: Record<string, unknown>, from?: Record<string, unknown>, start: number, duration: number, easing: unknown}} Clip
+ */
 
-export type Recording = {
-	/** The layer of each target, in layer order. */
-	targets: unknown[]
-	describe: (target: unknown, index: number) => Parameters<typeof createLayer>[1]
-	clips: Clip[]
-	duration?: unknown
-	warnings: Set<string>
-}
+/**
+ * @typedef {{targets: unknown[], describe: (target: unknown, index: number) => Parameters<typeof createLayer>[1], clips: Clip[], duration?: unknown, warnings: Set<string>}} Recording
+ */
 
-const finite = (value: unknown): value is number => typeof value === 'number' && isFinite(value)
+/** @param {unknown} value @returns {value is number} */
+const finite = value => typeof value === 'number' && isFinite(value)
 
-export function buildDoc({targets, describe, clips, duration, warnings}: Recording): Parsed {
-	const time = (value: number) => Math.max(0, Math.round(value))
+/** @param {Recording} recording @returns {Parsed} */
+export function buildDoc({targets, describe, clips, duration, warnings}) {
+	const time = value => Math.max(0, Math.round(value))
 	const layers = targets.map((target, i) => createLayer(i, describe(target, i)))
 	const traced = () => warnings.add('A custom easing function was traced into an editable curve.')
 
@@ -293,11 +293,11 @@ export function buildDoc({targets, describe, clips, duration, warnings}: Recordi
 
 		for (const [name, value] of Object.entries(clip.values)) {
 			const where = `${layer.name} ${name} at ${start}ms`
-			if (!PROPS.includes(name as Prop)) {
+			if (!PROPS.includes(/** @type {Prop} */ (name))) {
 				warnings.add(`"${name}" is not an animatable property (${PROPS.join(', ')}).`)
 				continue
 			}
-			const prop = name as Prop
+			const prop = name
 			if (!finite(value)) throw new Error(`${where}: only numeric values are supported.`)
 
 			const track = layer.tracks[prop]
@@ -338,28 +338,28 @@ export function buildDoc({targets, describe, clips, duration, warnings}: Recordi
 	return {doc, warnings: [...warnings]}
 }
 
-/** Layer options read from a plain layer object in code. */
-export function describeObject(object: unknown): Parameters<typeof createLayer>[1] {
+/** Layer options read from a plain layer object in code. @param {unknown} object @returns {Parameters<typeof createLayer>[1]} */
+export function describeObject(object) {
 	if (!object || typeof object !== 'object') throw new Error('`layers` must contain objects.')
-	const source = object as Record<string, unknown>
-	const values: Partial<Record<Prop, number>> = {}
-	for (const prop of PROPS) if (finite(source[prop])) values[prop] = source[prop] as number
+	const source = /** @type {Record<string, any>} */ (object)
+	const values = {}
+	for (const prop of PROPS) if (finite(source[prop])) values[prop] = source[prop]
 	return {
 		name: typeof source.name === 'string' ? source.name : undefined,
-		shape: source.shape as Layer['shape'],
+		shape: source.shape,
 		color: typeof source.color === 'string' ? source.color : undefined,
 		width: finite(source.width) ? source.width : undefined,
 		height: finite(source.height) ? source.height : undefined,
 		radius: finite(source.radius) && source.radius >= 0 ? source.radius : undefined,
 		text: typeof source.text === 'string' ? source.text : undefined,
-		align: source.align as Layer['align'],
+		align: source.align,
 		scene: describeScene(source),
 		values,
 	}
 }
 
-/** The scene of a layer object in code: the source of its `scene` function. The imports are added by `withImports()`. */
-function describeScene(source: Record<string, unknown>): SceneCode | undefined {
+/** The scene of a layer object in code: the source of its `scene` function. The imports are added by `withImports()`. @param {Record<string, unknown>} source @returns {SceneCode | undefined} */
+function describeScene(source) {
 	if (source.shape !== 'three') return undefined
 	const name = typeof source.name === 'string' ? source.name : 'A layer'
 	if (typeof source.scene !== 'function') {
@@ -377,8 +377,8 @@ function describeScene(source: Record<string, unknown>): SceneCode | undefined {
 	return {imports: [], source: text}
 }
 
-/** Gives the three.js layers of a document read from `code` the imports that code has. */
-export function withImports(parsed: Parsed, code: string): Parsed {
+/** Gives the three.js layers of a document read from `code` the imports that code has. @param {Parsed} parsed @param {string} code @returns {Parsed} */
+export function withImports(parsed, code) {
 	const imports = threeImports(code)
 	for (const layer of parsed.doc.layers) if (layer.scene) layer.scene.imports = [...imports]
 	return parsed
@@ -395,79 +395,86 @@ export function withImports(parsed: Parsed, code: string): Parsed {
  * Positions are resolved by the real `Timeline`: the stand-ins only listen. A
  * timeline starts each child exactly once, at the child's offset, when the
  * playhead reaches it, so one update at the very end reports every offset.
+ * @returns {Recording}
  */
-function record(code: string): Recording {
-	const clips: Clip[] = []
-	const warnings = new Set<string>()
-	const offsets: number[] = []
-	const ignore = (name: string) =>
-		function (this: unknown) {
+function record(code) {
+	const clips = []
+	const warnings = new Set()
+	const offsets = []
+	const ignore = name =>
+		/** @this {any} */
+		function () {
 			warnings.add(name + '() callbacks are not kept by the editor.')
 			return this
 		}
 
-	class RecordingTween extends Tween<any> {
-		clip: Omit<Clip, 'start'> & {delay: number}
-		constructor(object: unknown) {
-			super(object as Record<string, unknown>)
+	class RecordingTween extends Tween {
+		clip
+		constructor(object) {
+			super(object)
 			this.clip = {target: object, values: {}, duration: 1000, delay: 0, easing: Easing.Linear.None}
 		}
-		override to(values: Record<string, unknown>, duration = 1000) {
+		to(values, duration = 1000) {
 			this.clip.values = values
 			this.clip.duration = duration
 			return super.to(values, duration)
 		}
-		override duration(duration = 1000) {
+		duration(duration = 1000) {
 			this.clip.duration = duration
 			return super.duration(duration)
 		}
-		override delay(amount = 0) {
+		delay(amount = 0) {
 			this.clip.delay = amount
 			return super.delay(amount)
 		}
-		override easing(easing: (amount: number) => number = Easing.Linear.None) {
+		easing(easing = Easing.Linear.None) {
 			this.clip.easing = easing
 			return this
 		}
-		override start(time = 0) {
+		start(time = 0) {
 			const {delay, ...clip} = this.clip
 			clips.push({...clip, start: offsets.reduce((sum, offset) => sum + offset, time) + delay})
 			return this
 		}
-		override isPlaying() {
+		isPlaying() {
 			return false
 		}
-		override update() {
+		update() {
 			return false
 		}
-		override stop() {
+		stop() {
 			return this
 		}
 		// Repeats, yoyos and a tween added twice all go through clone().
-		override clone(): never {
+		/** @returns {never} */
+		clone() {
 			throw unsupported('Repeating a tween (repeat, yoyo, or adding it twice)')
 		}
-		override repeat(): never {
+		/** @returns {never} */
+		repeat() {
 			throw unsupported('Tween.repeat()')
 		}
-		override yoyo(): never {
+		/** @returns {never} */
+		yoyo() {
 			throw unsupported('Tween.yoyo()')
 		}
-		override chain(): never {
+		/** @returns {never} */
+		chain() {
 			throw unsupported('Tween.chain()')
 		}
-		override interpolation(): never {
+		/** @returns {never} */
+		interpolation() {
 			throw unsupported('Tween.interpolation()')
 		}
 	}
 
 	class RecordingTimeline extends Timeline {
 		offset = 0
-		override start(time = 0) {
+		start(time = 0) {
 			this.offset = time
 			return super.start(time)
 		}
-		override update(time?: number) {
+		update(time) {
 			offsets.push(this.offset)
 			try {
 				return super.update(time)
@@ -475,14 +482,15 @@ function record(code: string): Recording {
 				offsets.pop()
 			}
 		}
-		override clone(): never {
+		/** @returns {never} */
+		clone() {
 			throw unsupported('Repeating a nested timeline')
 		}
 	}
 
 	for (const name of ['onStart', 'onEveryStart', 'onUpdate', 'onRepeat', 'onComplete', 'onStop']) {
-		;(RecordingTween.prototype as any)[name] = ignore('Tween.' + name)
-		if (name in Timeline.prototype) (RecordingTimeline.prototype as any)[name] = ignore('Timeline.' + name)
+		RecordingTween.prototype[name] = ignore(name)
+		if (name in Timeline.prototype) RecordingTimeline.prototype[name] = ignore(name)
 	}
 
 	const scope = {...commonScope, Tween: RecordingTween, Timeline: RecordingTimeline}
@@ -502,9 +510,10 @@ function record(code: string): Recording {
 /**
  * Compiles a tween.js module back into a document. Throws an `Error` when the
  * code does not run or uses something the editor cannot show.
+ * @param {string} code @returns {Parsed}
  */
-export function parseCode(code: string): Parsed {
-	let recording: Recording
+export function parseCode(code) {
+	let recording
 	try {
 		recording = record(code)
 	} catch (error) {
@@ -512,7 +521,7 @@ export function parseCode(code: string): Parsed {
 		const name = error instanceof ReferenceError && error.message.match(/^(\S+) is not defined/)?.[1]
 		if (
 			name &&
-			threeImports(code).some(statement => new RegExp(`[\\s{,]${name.replace(/\$/g, '\\$')}[\\s},]`).test(statement))
+			threeImports(code).some(statement => new RegExp(`[\s{,}${name.replace(/\$/g, '\$')}[\s},]`).test(statement))
 		) {
 			throw new Error(
 				`${name} is used outside of a scene function. Use three.js inside the function given as \`scene\`.`,
@@ -531,30 +540,30 @@ export function parseCode(code: string): Parsed {
  * Rebuilds a document from untrusted JSON (a shared link, saved storage): only
  * known fields of the expected type are kept, everything else gets a default.
  * Throws when the value is not a document at all.
- */
-/**
+ *
  * `trusted` is whether the document comes from this editor (its own storage).
  * One that does not may only have the scenes that are built in: any other
  * scene is code, and code is never run without asking.
+ * @param {any} raw @param {boolean} [trusted] @returns {Doc}
  */
-export function normalizeDoc(raw: any, trusted = true): Doc {
+export function normalizeDoc(raw, trusted = true) {
 	if (!raw || typeof raw !== 'object' || !Array.isArray(raw.layers)) throw new Error('This is not a timeline.')
 
-	const text = (value: unknown) => (typeof value === 'string' ? value.slice(0, 200) : undefined)
-	const size = (value: unknown) => (finite(value) && value > 0 ? Math.min(value, 10000) : undefined)
+	const text = value => (typeof value === 'string' ? value.slice(0, 200) : undefined)
+	const size = value => (finite(value) && value > 0 ? Math.min(value, 10000) : undefined)
 
-	const toEase = (ease: any): Ease => {
+	const toEase = ease => {
 		if (ease?.type === 'curve' && Array.isArray(ease.nodes) && ease.nodes.length >= 2 && ease.nodes.length <= 64) {
-			const rows = ease.nodes.map((node: any) => ['x', 'y', 'ix', 'iy', 'ox', 'oy'].map(name => node?.[name]))
+			const rows = ease.nodes.map(node => ['x', 'y', 'ix', 'iy', 'ox', 'oy'].map(name => node?.[name]))
 			// curveEasing() applies the curve invariants to the nodes it is given.
-			if (rows.flat().every(finite)) return {type: 'curve', nodes: curveEasing(rows, 1).nodes}
+			if (rows.flat().every(finite)) return {type: /** @type {'curve'} */ ('curve'), nodes: curveEasing(rows, 1).nodes}
 		}
 		const easing = easingByName.get(ease?.name)
 		return presetEase(easing ? nameByEasing.get(easing) : LINEAR)
 	}
 
-	const scene = (source: any): SceneCode | undefined => {
-		// Before scenes were code, the black hole was a shape of its own.
+	const scene = source => {
+		// Before scenes were code, the black hole had a shape of its own.
 		if (source.shape === 'blackhole') return BLACK_HOLE
 		if (source.shape !== 'three') return undefined
 		const given = source.scene
@@ -565,7 +574,7 @@ export function normalizeDoc(raw: any, trusted = true): Doc {
 			given.imports.length <= 40 &&
 			given.imports.every(isThreeImport)
 		if (!valid) return CUBE
-		const found: SceneCode = {imports: [...given.imports], source: given.source}
+		const found = {imports: [...given.imports], source: given.source}
 		if (!trusted && !sameScene(found, BLACK_HOLE) && !sameScene(found, CUBE)) {
 			throw new Error(
 				'This timeline has a three.js scene of its own. Scenes are code: share it as a link from File › Share.',
@@ -574,9 +583,9 @@ export function normalizeDoc(raw: any, trusted = true): Doc {
 		return found
 	}
 
-	const layers = raw.layers.slice(0, 400).map((source: any, i: number) => {
+	const layers = raw.layers.slice(0, 400).map((source, i) => {
 		source = source && typeof source === 'object' ? source : {}
-		const values: Partial<Record<Prop, number>> = {}
+		const values = {}
 		for (const prop of PROPS) if (finite(source.values?.[prop])) values[prop] = source.values[prop]
 
 		const layer = createLayer(i, {
@@ -585,7 +594,7 @@ export function normalizeDoc(raw: any, trusted = true): Doc {
 			color: /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(source.color) ? source.color : undefined,
 			width: size(source.width),
 			height: size(source.height),
-			radius: finite(source.radius) && source.radius >= 0 ? Math.min(source.radius, 10000) : undefined,
+			radius: finite(source.radius) && source.radius >= 0 ? source.radius : undefined,
 			text: text(source.text),
 			align: source.align,
 			scene: scene(source),
@@ -594,7 +603,7 @@ export function normalizeDoc(raw: any, trusted = true): Doc {
 		if (source.closed === true) layer.closed = true
 
 		for (const prop of PROPS) {
-			const track: any[] = Array.isArray(source.tracks?.[prop]) ? source.tracks[prop].slice(0, 2000) : []
+			const track = Array.isArray(source.tracks?.[prop]) ? source.tracks[prop].slice(0, 2000) : []
 			const keyframes = track
 				.filter(keyframe => finite(keyframe?.t) && finite(keyframe.v))
 				.map(keyframe => ({t: Math.max(0, Math.round(keyframe.t)), v: keyframe.v, ease: toEase(keyframe.ease)}))
@@ -605,7 +614,7 @@ export function normalizeDoc(raw: any, trusted = true): Doc {
 		return layer
 	})
 
-	const doc: Doc = {duration: finite(raw.duration) ? Math.round(raw.duration) : 1000, layers}
+	const doc = {duration: finite(raw.duration) ? Math.round(raw.duration) : 1000, layers}
 	doc.duration = Math.max(100, doc.duration, ...keyframeTimes(doc))
 	return doc
 }
