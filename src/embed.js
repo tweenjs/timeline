@@ -16,7 +16,7 @@
  *             rotation, opacity) and `key` (index) a keyframe
  *   seek      the playhead, in ms
  *   play      any value: start playing
- *   menu      the title of a menu to open (File, Edit…); `sub` a submenu of it
+ *   menu      the title of a menu to open (File, Edit…)
  *   do        actions to run, as named in the menus ("share,check")
  *
  * A link with a `#…` fragment opens as it does in the editor: the code is
@@ -29,4 +29,4 @@ export const embedded = embedView !== null
 export const embedQuery = query
 
 // Which part of the editor to show: a rule in styles.css for each.
-if (embedded) document.documentElement.dataset.embed = embedView!
+if (embedded) document.documentElement.dataset.embed = embedView

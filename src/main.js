@@ -1,0 +1,59 @@
+import './components/MenuBar.js'
+import './components/Toolbar.js'
+import './components/Dialog.js'
+import './components/CodePanel.js'
+import './components/Inspector.js'
+import './components/Stage.js'
+import './components/TimelinePanel.js'
+import './components/CurveEditor.js'
+import './layout.js'
+import {onKeyDown, openSharedLink, start, subscribe, ui} from './state.js'
+import './styles.css'
+
+const root = document.getElementById('root')
+root.innerHTML = `
+<div id="app">
+	<timeline-menu id="menu"></timeline-menu>
+	<timeline-toolbar id="bar"></timeline-toolbar>
+	<timeline-inspector id="inspector" class="panel"></timeline-inspector>
+	<timeline-stage id="stage"></timeline-stage>
+	<timeline-code id="code-panel" class="panel"></timeline-code>
+	<timeline-transport id="transport"></timeline-transport>
+	<timeline-timeline id="timeline" class="panel"></timeline-timeline>
+	<timeline-divider class="divider divider-left" side="left"></timeline-divider>
+	<timeline-divider class="divider divider-right" side="right"></timeline-divider>
+	<timeline-divider class="divider divider-bottom" side="bottom"></timeline-divider>
+</div>
+<timeline-dialog id="dialog-host"></timeline-dialog>
+`
+
+const app = root.querySelector('#app')
+const stage = root.querySelector('#stage')
+const timeline = root.querySelector('#timeline')
+const inspector = root.querySelector('#inspector')
+const code = root.querySelector('#code-panel')
+const curveHosts = () => inspector?.shadowRoot?.querySelectorAll('timeline-curve') ?? []
+
+/** Mirror state the global stylesheet needs onto light-DOM hosts. */
+function mirror() {
+	if (ui.playing) app.dataset.playing = ''
+	else delete app.dataset.playing
+	for (const host of [stage, timeline, inspector, code]) {
+		if (!host) continue
+		if (ui.playing) host.dataset.playing = ''
+		else delete host.dataset.playing
+	}
+	for (const curve of curveHosts()) {
+		if (ui.playing) curve.setAttribute('data-playing', '')
+		else curve.removeAttribute('data-playing')
+	}
+	if (ui.showCode) delete app.dataset.codeHidden
+	else app.dataset.codeHidden = ''
+}
+subscribe(mirror)
+
+addEventListener('keydown', onKeyDown)
+addEventListener('hashchange', () => void openSharedLink())
+
+mirror()
+start()

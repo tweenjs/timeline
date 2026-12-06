@@ -655,7 +655,9 @@ test.describe('timeline editor', () => {
 
 		// Ball x moves linearly for the first 2.4s: its transform must change on every frame.
 		const {frames, changes, layouts} = await page.evaluate(async () => {
-			const ball = document.querySelector<HTMLElement>('.shape-layer[data-layer="1"]')!
+			const ball = document
+				.querySelector('timeline-stage')!
+				.shadowRoot!.querySelector<HTMLElement>('.shape-layer[data-layer="1"]')!
 			let frames = 0
 			let changes = 0
 			let last = ball.style.transform

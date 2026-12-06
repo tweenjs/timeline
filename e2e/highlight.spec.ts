@@ -10,8 +10,8 @@ test('code box: highlighted by the tokenizer, kept in step with the text and the
 	const state = () =>
 		page.evaluate(() => {
 			const names = [...(CSS as any).highlights.keys()].filter((name: string) => name.startsWith('code-'))
-			const area = document.querySelector<HTMLTextAreaElement>('#code')!
-			const mirror = document.querySelector('#code-mirror')!
+			const area = document.querySelector('timeline-code')!.shadowRoot!.querySelector<HTMLTextAreaElement>('#code')!
+			const mirror = document.querySelector('timeline-code')!.shadowRoot!.querySelector('#code-mirror')!
 			return {names, same: mirror.textContent === area.value, length: area.value.length}
 		})
 
@@ -23,7 +23,7 @@ test('code box: highlighted by the tokenizer, kept in step with the text and the
 	// The `import` keyword is the keyword colour, in both themes.
 	const colour = () =>
 		page.evaluate(() => {
-			const node = document.querySelector('#code-mirror')!.firstChild!
+			const node = document.querySelector('timeline-code')!.shadowRoot!.querySelector('#code-mirror')!.firstChild!
 			const range = new Range()
 			range.setStart(node, 0)
 			range.setEnd(node, 6)
@@ -40,9 +40,9 @@ test('code box: highlighted by the tokenizer, kept in step with the text and the
 	await expect
 		.poll(() =>
 			page.evaluate(() => {
-				const area = document.querySelector<HTMLTextAreaElement>('#code')!
+				const area = document.querySelector('timeline-code')!.shadowRoot!.querySelector<HTMLTextAreaElement>('#code')!
 				const index = area.value.lastIndexOf('42')
-				const node = document.querySelector('#code-mirror')!.firstChild!
+				const node = document.querySelector('timeline-code')!.shadowRoot!.querySelector('#code-mirror')!.firstChild!
 				const hit = (kind: string) =>
 					[...(CSS as any).highlights.get('code-' + kind)].some(
 						(range: StaticRange) => range.startOffset <= index && range.endOffset >= index + 2,
@@ -54,15 +54,15 @@ test('code box: highlighted by the tokenizer, kept in step with the text and the
 
 	// Scrolling: the mirror is where the textarea is (it keeps to the end of the text, as the textarea does).
 	await page.evaluate(() => {
-		const area = document.querySelector<HTMLTextAreaElement>('#code')!
+		const area = document.querySelector('timeline-code')!.shadowRoot!.querySelector<HTMLTextAreaElement>('#code')!
 		area.scrollTop = 100
 		area.scrollLeft = 30
 	})
 	await expect
 		.poll(() =>
 			page.evaluate(() => {
-				const area = document.querySelector<HTMLTextAreaElement>('#code')!
-				const mirror = document.querySelector('#code-mirror')!
+				const area = document.querySelector('timeline-code')!.shadowRoot!.querySelector<HTMLTextAreaElement>('#code')!
+				const mirror = document.querySelector('timeline-code')!.shadowRoot!.querySelector('#code-mirror')!
 				return [mirror.scrollTop - area.scrollTop, mirror.scrollLeft - area.scrollLeft, area.scrollTop]
 			}),
 		)
@@ -84,7 +84,7 @@ test('code box: highlighted by the tokenizer, kept in step with the text and the
 
 	// A big document stays fast: 150 KB is tokenized in one go, and only the lines in view are coloured.
 	const result = await page.evaluate(async () => {
-		const area = document.querySelector<HTMLTextAreaElement>('#code')!
+		const area = document.querySelector('timeline-code')!.shadowRoot!.querySelector<HTMLTextAreaElement>('#code')!
 		area.value = 'const value = {a: 1, b: "two", c: [3, 4]} // line\n'.repeat(3000)
 		const start = performance.now()
 		await new Promise<void>(resolve => {

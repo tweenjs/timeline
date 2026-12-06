@@ -1,35 +1,36 @@
 /**
  * Light and dark themes. Nothing is chosen until the user chooses: then the
  * page follows the operating system, and CSS does it all (`color-scheme` and
- * the `light-dark()` colours of the Radix scales, see radix.css).
+ * the `light-dark()` colours).
  *
  * A choice is the `data-theme` attribute of the page, which overrides the
- * system's. `system` has no attribute. A few lines in `index.html` set the
+ * system. `system` has no attribute. A few lines in `index.html` set the
  * attribute before the first paint, so the page never flashes the wrong theme.
  */
 import {embedded} from './embed'
 
-export type Theme = 'system' | 'light' | 'dark'
-export const THEMES: Theme[] = ['system', 'light', 'dark']
+/** @typedef {'system' | 'light' | 'dark'} Theme */
+export const THEMES = ['system', 'light', 'dark']
 export const THEME_KEY = 'tweenjs-timeline-editor-theme'
 
-export function storedTheme(): Theme {
+/** @returns {Theme} */
+export function storedTheme() {
 	try {
-		const stored = localStorage.getItem(THEME_KEY) as Theme | null
+		const stored = localStorage.getItem(THEME_KEY)
 		return stored && THEMES.includes(stored) ? stored : 'system'
 	} catch {
 		return 'system'
 	}
 }
 
-/** Shows a theme, without remembering it. */
-export function applyTheme(theme: Theme) {
+/** Shows a theme, without remembering it. @param {Theme} theme */
+export function applyTheme(theme) {
 	if (theme === 'system') delete document.documentElement.dataset.theme
 	else document.documentElement.dataset.theme = theme
 }
 
-/** Shows a theme and remembers it, for the editor and its docs page. */
-export function saveTheme(theme: Theme) {
+/** Shows a theme and remembers it, for the editor and its docs page. @param {Theme} theme */
+export function saveTheme(theme) {
 	applyTheme(theme)
 	if (embedded) return
 	try {

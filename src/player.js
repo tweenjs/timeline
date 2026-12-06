@@ -1,6 +1,6 @@
 import {Timeline, Tween} from '@tweenjs/tween.js'
-import {easingFunction, segmentAt, type EasingFn} from './model/curveTools'
-import {PROPS, type Doc, type Keyframe, type Prop} from './model/types'
+import {easingFunction, segmentAt} from './model/curveTools'
+import {PROPS} from './model/types'
 
 /**
  * The playback engine. It is deliberately not reactive: it owns a plain
@@ -13,9 +13,14 @@ import {PROPS, type Doc, type Keyframe, type Prop} from './model/types'
  *   They should only write `transform` and `opacity`.
  * - `onSlow` listeners run at most 30 times a second while playing (and at
  *   once when paused): text and form fields nobody can read faster.
+ *
+ * @typedef {import('./model/types').Doc} Doc
+ * @typedef {import('./model/types').Keyframe} Keyframe
+ * @typedef {import('./model/types').Prop} Prop
+ * @typedef {import('./model/types').EasingFn} EasingFn
  */
 
-export type FrameListener = (time: number) => void
+/** @typedef {(time: number) => void} FrameListener */
 
 const SLOW = 1000 / 30
 /** A frame never advances more than this: a tab that was hidden resumes, it does not jump. */
@@ -23,35 +28,39 @@ const MAX_STEP = 250
 const SNAP = 10
 
 export class Player {
-	doc: Doc = {duration: 0, layers: []}
+	/** @type {Doc} */
+	doc = {duration: 0, layers: []}
 	time = 0
 	playing = false
 	loop = true
 
-	private timeline = new Timeline()
+	timeline = new Timeline()
 	/** Keyframe -> the tweened `{k}` progress of the segment that leaves it. */
-	private progress = new Map<Keyframe, {k: number}>()
+	progress = new Map()
 	/** Keyframe -> easing function of the segment that leaves it. */
-	private easings = new Map<Keyframe, EasingFn>()
+	easings = new Map()
 
-	private frameListeners = new Set<FrameListener>()
-	private slowListeners = new Set<FrameListener>()
-	private stateListeners = new Set<(playing: boolean) => void>()
-	private request = 0
-	private last = -1
-	private lastSlow = 0
+	frameListeners = new Set()
+	slowListeners = new Set()
+	stateListeners = new Set()
+	request = 0
+	last = -1
+	lastSlow = 0
 
-	onFrame(listener: FrameListener) {
+	/** @param {FrameListener} listener */
+	onFrame(listener) {
 		this.frameListeners.add(listener)
 		return () => this.frameListeners.delete(listener)
 	}
 
-	onSlow(listener: FrameListener) {
+	/** @param {FrameListener} listener */
+	onSlow(listener) {
 		this.slowListeners.add(listener)
 		return () => this.slowListeners.delete(listener)
 	}
 
-	onState(listener: (playing: boolean) => void) {
+	/** @param {(playing: boolean) => void} listener */
+	onState(listener) {
 		this.stateListeners.add(listener)
 		return () => this.stateListeners.delete(listener)
 	}
@@ -62,8 +71,9 @@ export class Player {
 	 * read from the segment under the playhead. Unlike tweening the layer
 	 * directly, this stays exact however the playhead is scrubbed: no tween
 	 * depends on where another one left the property.
+	 * @param {Doc} doc
 	 */
-	setDoc(doc: Doc) {
+	setDoc(doc) {
 		this.doc = doc
 		this.timeline = new Timeline()
 		this.progress = new Map()
@@ -88,7 +98,7 @@ export class Player {
 		this.emit(true)
 	}
 
-	private apply() {
+	apply() {
 		// A timeline that reached its end has stopped: start it again to scrub.
 		if (!this.timeline.isPlaying()) this.timeline.start(0)
 		this.timeline.update(this.time)
@@ -107,18 +117,18 @@ export class Player {
 	}
 
 	/** The value of a property at the playhead, as animated by the timeline. */
-	valueOf(layerIndex: number, prop: Prop): number {
+	valueOf(layerIndex, prop) {
 		const layer = this.doc.layers[layerIndex]
 		const track = layer.tracks[prop]
 		if (!track.length) return layer.values[prop]
 		if (this.time <= track[0].t) return track[0].v
 		const i = segmentAt(track, this.time)
 		if (i === -1) return track[track.length - 1].v
-		return track[i].v + (track[i + 1].v - track[i].v) * this.progress.get(track[i])!.k
+		return track[i].v + (track[i + 1].v - track[i].v) * this.progress.get(track[i]).k
 	}
 
 	/** The value of a property at any time, without moving the playhead. */
-	sample(layerIndex: number, prop: Prop, time: number): number {
+	sample(layerIndex, prop, time) {
 		const layer = this.doc.layers[layerIndex]
 		const track = layer.tracks[prop]
 		if (!track.length) return layer.values[prop]
@@ -127,20 +137,20 @@ export class Player {
 		if (i === -1) return track[track.length - 1].v
 		const from = track[i]
 		const to = track[i + 1]
-		return from.v + (to.v - from.v) * this.easings.get(from)!((time - from.t) / (to.t - from.t))
+		return from.v + (to.v - from.v) * this.easings.get(from)((time - from.t) / (to.t - from.t))
 	}
 
 	/** The easing function of the segment that leaves a keyframe. */
-	easingOf(keyframe: Keyframe): EasingFn | undefined {
+	easingOf(keyframe) {
 		return this.easings.get(keyframe)
 	}
 
 	/** Index of the keyframe of a track that sits on the playhead, or -1. */
-	keyframeAt(track: readonly {t: number}[]): number {
+	keyframeAt(track) {
 		return track.findIndex(keyframe => Math.abs(keyframe.t - this.time) < 0.5)
 	}
 
-	seek(time: number) {
+	seek(time) {
 		this.time = Math.min(Math.max(time, 0), this.doc.duration)
 		this.apply()
 		this.emit(true)
@@ -178,7 +188,7 @@ export class Player {
 	 * animation advances by exactly the display's frame interval: 60, 120 or
 	 * 144 times a second, whatever the screen does.
 	 */
-	private tick = (stamp: number) => {
+	tick = stamp => {
 		if (!this.playing) return
 		const step = this.last < 0 ? 0 : Math.min(stamp - this.last, MAX_STEP)
 		this.last = stamp

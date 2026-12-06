@@ -1,45 +1,53 @@
 import {VERSION} from '@tweenjs/tween.js'
 import {embedded, embedQuery} from './embed'
-import {createSignal, createStore, flush, snapshot} from 'solid-js'
-import type {JSX} from '@solidjs/web'
-import {generateCode, normalizeDoc, parseCode, syntaxProblem, type Parsed} from './model/compiler'
+import {html} from './lib/nimble/html.js'
+import {generateCode, normalizeDoc, parseCode, syntaxProblem} from './model/compiler'
 import {decodeCode, decodeDoc, shareUrl} from './model/share'
 import {demo} from './model/demo'
-import {
-	COMP,
-	PROPS,
-	createLayer,
-	keyframeTimes,
-	presetEase,
-	type CurveNode,
-	type Doc,
-	type Keyframe,
-	type Prop,
-	type Shape,
-} from './model/types'
+import {COMP, PROPS, createLayer, keyframeTimes, presetEase} from './model/types'
 import {Player} from './player'
-import {saveTheme, storedTheme, type Theme} from './theme'
+import {saveTheme, storedTheme} from './theme'
 
 /**
- * Editor state and every action on it.
+ * Editor state and every action on it. Plain objects, no framework.
  *
- * - `doc` is a Solid store: the views read it property by property, so an
- *   edit redraws only what it touched.
- * - `current` is the same document as a plain snapshot, taken after each
- *   edit. The player, the compiler, undo and storage work on it.
+ * - `doc` is the document. Edits mutate it through `setDoc`/`change`/`record`,
+ *   then `commit()` takes it as the new plain snapshot, recompiles, saves and
+ *   redraws (by notifying subscribers: every custom element re-renders).
+ * - `current` is the same object as `doc`.
  * - `player` owns the playhead. Nothing that changes on every frame is
- *   reactive state (see player.ts).
+ *   state (see player.ts): frame listeners write to the DOM directly.
+ *
+ * @typedef {import('./model/types').Doc} Doc
+ * @typedef {import('./model/types').Keyframe} Keyframe
+ * @typedef {import('./model/types').Prop} Prop
+ * @typedef {import('./model/types').Shape} Shape
+ * @typedef {import('./model/types').CurveNode} CurveNode
+ * @typedef {import('./model/compiler').Parsed} Parsed
  */
 
 export const STORAGE_KEY = 'tweenjs-timeline-editor-v1'
 export const SNAP = 10 // ms
-export const STEPS: Record<Prop, number> = {x: 1, y: 1, scale: 0.05, rotation: 1, opacity: 0.05}
+/** @type {Record<string, number>} */
+export const STEPS = {x: 1, y: 1, scale: 0.05, rotation: 1, opacity: 0.05}
 
-export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
-export const snap = (time: number) => Math.round(time / SNAP) * SNAP
-export const round = (value: number) => +value.toFixed(3)
+export const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+export const snap = time => Math.round(time / SNAP) * SNAP
+export const round = value => +value.toFixed(3)
 
-function load(): Doc | null {
+/** Rerender subscribers: custom elements call `this.update()` from these. */
+const listeners = new Set()
+/** @param {() => void} listener */
+export function subscribe(listener) {
+	listeners.add(listener)
+	return () => listeners.delete(listener)
+}
+function notify() {
+	for (const listener of [...listeners]) listener()
+}
+
+/** @returns {Doc | null} */
+function load() {
 	// An embedded editor starts from the demo, not from the user's saved timeline.
 	if (embedded) return null
 	try {
@@ -50,23 +58,27 @@ function load(): Doc | null {
 	}
 }
 
-/** The document as a plain object. Replaced, never mutated. */
-let current: Doc = load() ?? demo()
+/** The document as a plain object. Replaced, never mutated... except it is: see change(). */
+let current = load() ?? demo()
 
-export const [doc, setDoc] = createStore<Doc>(structuredClone(current))
-/** `current` as a signal, for views that draw from the whole document (curves, motion paths). */
-export const [plain, setPlain] = createSignal<Doc>(current, {equals: false})
+export const doc = current
+/** @param {(draft: Doc) => void} mutate */
+export function setDoc(mutate) {
+	mutate(doc)
+	notify()
+}
 export const getDoc = () => current
 
-export type Status = {kind: '' | 'warn' | 'error'; text: string}
+/** @typedef {{kind: '' | 'warn' | 'error', text: string}} Status */
 
-export const [ui, setUi] = createStore({
+export const ui = {
 	/**
 	 * Selection. No layer (-1) to begin with, so the stage shows only the animation.
 	 * `prop` and `key` are unset (null / -1) when only a layer is selected.
 	 */
 	layer: -1,
-	prop: null as Prop | null,
+	/** @type {string | null} */
+	prop: null,
 	key: -1,
 	/** Pixels per millisecond in the timeline panel. */
 	zoom: 0.2,
@@ -79,10 +91,16 @@ export const [ui, setUi] = createStore({
 	theme: storedTheme(),
 	canUndo: false,
 	canRedo: false,
-	status: {kind: '', text: 'In sync'} as Status,
+	/** @type {Status} */
+	status: {kind: '', text: 'In sync'},
 	toast: '',
 	toastShown: false,
-})
+}
+/** @param {(state: typeof ui) => void} mutate */
+export function setUi(mutate) {
+	mutate(ui)
+	notify()
+}
 
 export const player = new Player()
 player.onState(playing => {
@@ -93,7 +111,6 @@ player.onState(playing => {
 
 /** Applies pending state to the DOM, then lets the frame listeners draw on it. */
 export function sync() {
-	flush()
 	player.emit(true)
 }
 
@@ -101,11 +118,12 @@ export function sync() {
 // Editing
 // ---------------------------------------------------------------------------
 
-const undoStack: string[] = []
-const redoStack: string[] = []
+const undoStack = []
+const redoStack = []
 let dragging = false
 let unsaved = false
 
+/** @param {string} [before] */
 function remember(before = JSON.stringify(current)) {
 	undoStack.push(before)
 	if (undoStack.length > 200) undoStack.shift()
@@ -122,11 +140,9 @@ function save() {
 	}
 }
 
-/** Call after the store changed: takes the snapshot, recompiles, saves and redraws. */
+/** Call after the store changed: recompiles, saves and redraws. */
 export function commit({fromCode = false} = {}) {
-	flush()
-	const next = snapshot(doc) as Doc
-	current = next
+	const next = current
 
 	const layer = next.layers[ui.layer]
 	setUi(state => {
@@ -139,8 +155,6 @@ export function commit({fromCode = false} = {}) {
 		state.canUndo = undoStack.length > 0
 		state.canRedo = redoStack.length > 0
 	})
-	setPlain(next)
-	flush()
 
 	player.setDoc(next)
 
@@ -152,31 +166,31 @@ export function commit({fromCode = false} = {}) {
 	}
 	if (dragging) unsaved = true
 	else save()
+	notify()
 }
 
 /**
  * While the timeline plays nothing is moved or changed: look, scrub and pause,
  * then edit. Says so, and returns whether the edit is refused.
  */
-export function locked(): boolean {
+export function locked() {
 	if (!player.playing) return false
 	toast('Pause to edit: nothing can be moved or changed while it plays.')
 	return true
 }
 
-/** Applies an undoable change to the document. */
-export function change(mutate: (draft: Doc) => unknown) {
+/** @param {(draft: Doc) => unknown} mutate */
+export function change(mutate) {
 	if (locked()) return
 	remember()
-	// A store setter that returns a value replaces the store with it: never pass that on.
 	setDoc(draft => {
 		mutate(draft)
 	})
 	commit()
 }
 
-/** Gives a keyframe (of a store draft) a curve easing, writing no more than what changed. */
-export function setCurve(keyframe: Keyframe, nodes: CurveNode[]) {
+/** @param {Keyframe} keyframe @param {CurveNode[]} nodes */
+export function setCurve(keyframe, nodes) {
 	const ease = keyframe.ease
 	if (ease.type !== 'curve') keyframe.ease = {type: 'curve', nodes}
 	else if (ease.nodes.length !== nodes.length) ease.nodes = nodes
@@ -184,22 +198,24 @@ export function setCurve(keyframe: Keyframe, nodes: CurveNode[]) {
 	else nodes.forEach((node, i) => Object.assign(ease.nodes[i], node))
 }
 
-/** Like `change()`, for an edit that writes to the store itself. */
-export function record(edit: () => void) {
+/** @param {() => void} edit */
+export function record(edit) {
 	if (locked()) return
 	remember()
 	edit()
 	commit()
 }
 
-function setDocument(next: Doc) {
+/** @param {Doc} next */
+function setDocument(next) {
 	setDoc(draft => {
 		draft.duration = next.duration
 		draft.layers = next.layers
 	})
 }
 
-function restore(from: string[], to: string[]) {
+/** @param {string[]} from @param {string[]} to */
+function restore(from, to) {
 	const json = from.pop()
 	if (!json) return
 	to.push(JSON.stringify(current))
@@ -211,7 +227,7 @@ export const undo = () => restore(undoStack, redoStack)
 export const redo = () => restore(redoStack, undoStack)
 
 /** Replaces the timeline with one that came from outside the editor, as one undo step. */
-export function replaceDoc(next: Doc) {
+export function replaceDoc(next) {
 	remember()
 	setDocument(next)
 	setUi(state => {
@@ -223,7 +239,8 @@ export function replaceDoc(next: Doc) {
 	player.seek(0)
 }
 
-export function select(layer: number, prop: Prop | null = null, key = -1) {
+/** @param {number} layer @param {Prop | null} [prop] @param {number} [key] */
+export function select(layer, prop = null, key = -1) {
 	if (layer === ui.layer && prop === ui.prop && key === ui.key) return
 	setUi(state => {
 		state.layer = layer
@@ -233,7 +250,8 @@ export function select(layer: number, prop: Prop | null = null, key = -1) {
 	sync()
 }
 
-function insertKeyframe(track: Keyframe[], time: number, value: number): number {
+/** @param {Keyframe[]} track @param {number} time @param {number} value */
+function insertKeyframe(track, time, value) {
 	track.push({t: time, v: value, ease: presetEase()})
 	track.sort((a, b) => a.t - b.t)
 	return track.findIndex(keyframe => keyframe.t === time)
@@ -244,7 +262,7 @@ function insertKeyframe(track: Keyframe[], time: number, value: number): number 
  * keyframe there; a static one just changes its value. Returns the keyframe's
  * index, or -1.
  */
-export function setValue(draft: Doc, layerIndex: number, prop: Prop, value: number): number {
+export function setValue(draft, layerIndex, prop, value) {
 	const layer = draft.layers[layerIndex]
 	const track = layer.tracks[prop]
 	if (!track.length) {
@@ -257,7 +275,7 @@ export function setValue(draft: Doc, layerIndex: number, prop: Prop, value: numb
 	return index
 }
 
-export function editValue(layerIndex: number, prop: Prop, value: number) {
+export function editValue(layerIndex, prop, value) {
 	let key = -1
 	change(draft => {
 		key = setValue(draft, layerIndex, prop, value)
@@ -265,7 +283,7 @@ export function editValue(layerIndex: number, prop: Prop, value: number) {
 	select(layerIndex, prop, key)
 }
 
-export function toggleKeyframe(layerIndex: number, prop: Prop) {
+export function toggleKeyframe(layerIndex, prop) {
 	const value = player.valueOf(layerIndex, prop)
 	let key = -1
 	change(draft => {
@@ -281,7 +299,7 @@ export function toggleKeyframe(layerIndex: number, prop: Prop) {
 	select(layerIndex, prop, key)
 }
 
-export function addKeyframe(layerIndex: number, prop: Prop, time: number) {
+export function addKeyframe(layerIndex, prop, time) {
 	if (current.layers[layerIndex].tracks[prop].some(keyframe => keyframe.t === time)) return
 	const value = player.sample(layerIndex, prop, time)
 	let key = -1
@@ -291,7 +309,8 @@ export function addKeyframe(layerIndex: number, prop: Prop, time: number) {
 	select(layerIndex, prop, key)
 }
 
-export function selectedKeyframe(): Keyframe | null {
+/** @returns {Keyframe | null} */
+export function selectedKeyframe() {
 	return (ui.prop && current.layers[ui.layer]?.tracks[ui.prop][ui.key]) || null
 }
 
@@ -308,7 +327,7 @@ export function removeSelectedKeyframe() {
 }
 
 /** Moves a keyframe in time. Two keyframes of a property cannot share a time. Returns whether it moved. */
-export function moveKeyframe(layerIndex: number, prop: Prop, from: number, time: number): boolean {
+export function moveKeyframe(layerIndex, prop, from, time) {
 	const track = current.layers[layerIndex].tracks[prop]
 	if (track[from].t === time || track.some(other => other.t === time)) return false
 	setDoc(draft => {
@@ -325,7 +344,8 @@ export function moveKeyframe(layerIndex: number, prop: Prop, from: number, time:
 	return true
 }
 
-export function addLayer(shape: Shape = 'rect') {
+/** @param {Shape} [shape] */
+export function addLayer(shape = 'rect') {
 	change(draft => {
 		const count = draft.layers.filter(layer => layer.shape === shape).length
 		const name = shape[0].toUpperCase() + shape.slice(1) + ' ' + (count + 1)
@@ -341,13 +361,13 @@ export function addLayer(shape: Shape = 'rect') {
 	sync()
 }
 
-export function removeLayer(index: number) {
+export function removeLayer(index) {
 	change(draft => {
 		draft.layers.splice(index, 1)
 	})
 }
 
-export function foldLayer(index: number) {
+export function foldLayer(index) {
 	setDoc(draft => {
 		draft.layers[index].closed = !draft.layers[index].closed
 	})
@@ -355,10 +375,10 @@ export function foldLayer(index: number) {
 	commit({fromCode: true})
 }
 
-export type LayerMove = 'top' | 'bottom' | 'forward' | 'backward'
+/** @typedef {'top' | 'bottom' | 'forward' | 'backward'} LayerMove */
 
 /** Restacks the selected layer. The first layer is drawn on top. */
-export function moveLayer(move: LayerMove) {
+export function moveLayer(move) {
 	const from = ui.layer
 	const count = current.layers.length
 	if (!current.layers[from]) return toast('Select a layer first.')
@@ -376,7 +396,7 @@ export function moveLayer(move: LayerMove) {
 	})
 }
 
-export function setDuration(value: number) {
+export function setDuration(value) {
 	const duration = Math.max(100, Math.round(value) || 0, ...keyframeTimes(current))
 	if (duration !== current.duration) {
 		change(draft => {
@@ -387,7 +407,7 @@ export function setDuration(value: number) {
 }
 
 /** Stretches or squeezes the whole timeline in time. */
-export function scaleTime(factor: number) {
+export function scaleTime(factor) {
 	if (factor === 1) return
 	const time = Math.round(player.time * factor)
 	change(draft => {
@@ -412,11 +432,11 @@ export function scaleTime(factor: number) {
  * document freely (calling `commit()` to show it): the whole drag becomes one
  * undo step.
  */
-export function drag(event: PointerEvent, move: (event: PointerEvent) => void) {
+export function drag(event, move) {
 	event.preventDefault()
 	if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 	const before = JSON.stringify(current)
-	let latest: PointerEvent | null = null
+	let latest = null
 	let request = 0
 	dragging = true
 
@@ -427,7 +447,7 @@ export function drag(event: PointerEvent, move: (event: PointerEvent) => void) {
 		latest = null
 		move(pointer)
 	}
-	const onMove = (moved: PointerEvent) => {
+	const onMove = moved => {
 		latest = moved
 		request ||= requestAnimationFrame(run)
 	}
@@ -457,21 +477,22 @@ export function drag(event: PointerEvent, move: (event: PointerEvent) => void) {
 // Transport and view
 // ---------------------------------------------------------------------------
 
-export function setLoop(loop: boolean) {
+export function setLoop(loop) {
 	player.loop = loop
 	setUi(state => {
 		state.loop = loop
 	})
 }
 
-export function setZoom(zoom: number) {
+export function setZoom(zoom) {
 	setUi(state => {
 		state.zoom = zoom
 	})
 	sync()
 }
 
-export function setTheme(theme: Theme) {
+/** @param {import('./theme').Theme} theme */
+export function setTheme(theme) {
 	saveTheme(theme)
 	setUi(state => {
 		state.theme = theme
@@ -495,17 +516,20 @@ export function toggleCode() {
 // Code panel: timeline <-> code
 // ---------------------------------------------------------------------------
 
-let codeElement: HTMLTextAreaElement | undefined
+/** @type {HTMLTextAreaElement | undefined} */
+let codeElement
 let codeTimer = 0
 let codeStale = false
 
-export function registerCode(element: HTMLTextAreaElement) {
+/** @param {HTMLTextAreaElement} element */
+export function registerCode(element) {
 	codeElement = element
 }
 
 export const getCode = () => codeElement?.value ?? generateCode(current)
 
-function setStatus(kind: Status['kind'], text: string) {
+/** @param {Status['kind']} kind @param {string} text */
+function setStatus(kind, text) {
 	setUi(state => {
 		state.status.kind = kind
 		state.status.text = text
@@ -521,7 +545,7 @@ export function writeCode() {
 }
 
 /** Folded layers are editor state, not part of the code. */
-function keepFolds(next: Doc) {
+function keepFolds(next) {
 	next.layers.forEach((layer, i) => {
 		if (current.layers[i]?.closed) layer.closed = true
 	})
@@ -531,13 +555,14 @@ function keepFolds(next: Doc) {
  * Code -> timeline, as the code is typed. Broken code leaves the timeline as it
  * was. Returns whether the code compiled.
  */
-export function readCode(): boolean {
+export function readCode() {
 	clearTimeout(codeTimer)
-	let result: Parsed
+	/** @type {Parsed} */
+	let result
 	try {
 		result = parseCode(getCode())
 	} catch (error) {
-		setStatus('error', (error as Error).message)
+		setStatus('error', error.message)
 		return false
 	}
 	keepFolds(result.doc)
@@ -568,7 +593,7 @@ let toastTimer = 0
 /** Set while an embedded editor is being set up: what it does then is not news. */
 let quiet = false
 
-export function toast(message: string) {
+export function toast(message) {
 	if (quiet) return
 	clearTimeout(toastTimer)
 	setUi(state => {
@@ -585,36 +610,35 @@ export function toast(message: string) {
 /**
  * A modal dialog. With `confirm` (a button label), the dialog gets a Cancel
  * button and `onConfirm` runs with the form's fields when it is accepted.
+ * @typedef {{title: string, body: () => unknown, confirm?: string, onConfirm?: (fields: FormData) => void, wide?: boolean}} DialogSpec
  */
-export type DialogSpec = {
-	title: string
-	body: () => JSX.Element
-	confirm?: string
-	onConfirm?: (fields: FormData) => void
-	wide?: boolean
-}
 
-export const [dialog, setDialog] = createSignal<DialogSpec | null>(null)
-let dialogElement: HTMLDialogElement | undefined
+/** @type {DialogSpec | null} */
+let dialogSpec = null
+export const getDialog = () => dialogSpec
+/** @type {HTMLDialogElement | undefined} */
+let dialogElement
 
-export function registerDialog(element: HTMLDialogElement) {
+/** @param {HTMLDialogElement} element */
+export function registerDialog(element) {
 	dialogElement = element
 	element.addEventListener('close', () => {
-		const spec = dialog()
+		const spec = dialogSpec
 		const accepted = element.returnValue === 'ok'
 		const form = element.querySelector('form')
 		const fields = form ? new FormData(form) : new FormData()
-		setDialog(null)
-		flush()
+		dialogSpec = null
+		notify()
 		if (accepted) spec?.onConfirm?.(fields)
 	})
 }
 
 export const dialogOpen = () => !!dialogElement?.open
 
-export function openDialog(spec: DialogSpec) {
-	setDialog(spec)
-	flush()
+/** @param {DialogSpec} spec */
+export function openDialog(spec) {
+	dialogSpec = spec
+	notify()
 	if (!dialogElement) return
 	dialogElement.returnValue = ''
 	if (!dialogElement.open) dialogElement.showModal()
@@ -624,13 +648,11 @@ export function closeDialog() {
 	dialogElement?.close()
 }
 
-const message = (title: string, body: () => JSX.Element) => openDialog({title, body})
+/** @param {string} title @param {() => unknown} body */
+const message = (title, body) => openDialog({title, body})
 
-// ---------------------------------------------------------------------------
-// Menu actions
-// ---------------------------------------------------------------------------
-
-function download(name: string, text: string) {
+/** @param {string} name @param {string} text */
+function download(name, text) {
 	const link = document.createElement('a')
 	link.href = URL.createObjectURL(new Blob([text], {type: 'text/javascript'}))
 	link.download = name
@@ -638,7 +660,8 @@ function download(name: string, text: string) {
 	setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-async function copy(text: string): Promise<boolean> {
+/** @param {string} text @returns {Promise<boolean>} */
+async function copy(text) {
 	try {
 		await navigator.clipboard.writeText(text)
 		return true
@@ -647,7 +670,8 @@ async function copy(text: string): Promise<boolean> {
 	}
 }
 
-function pickFile(): Promise<File | undefined> {
+/** @returns {Promise<File | undefined>} */
+function pickFile() {
 	return new Promise(resolve => {
 		const input = document.createElement('input')
 		input.type = 'file'
@@ -657,49 +681,47 @@ function pickFile(): Promise<File | undefined> {
 	})
 }
 
-type Check = {part: string; ok: boolean | null; detail: string}
+/** @typedef {{part: string, ok: boolean | null, detail: string}} Check */
 
 /**
  * A link that cannot be opened: what is wrong, and in which part. The link
  * itself (is it base64 of text?), the code (does it run?), the timeline (can
  * what it builds be shown?): the first part that fails is marked, the ones
  * after it were not reached.
+ * @param {Check[]} checks @param {string} [code]
  */
-function brokenLink(checks: Check[], code?: string) {
+function brokenLink(checks, code) {
 	openDialog({
 		title: 'This link is broken',
 		wide: true,
-		body: () => (
-			<>
-				<p>The shared timeline could not be opened. This is how far it got:</p>
-				<ul class="checks">
-					{checks.map(check => (
-						<li data-ok={String(check.ok)}>
-							<b>{check.part}</b>
-							<span>{check.detail}</span>
+		body: () => html`
+			<p>The shared timeline could not be opened. This is how far it got:</p>
+			<ul class="checks">
+				${checks.map(
+					check => html`
+						<li data-ok=${String(check.ok)}>
+							<b>${check.part}</b>
+							<span>${check.detail}</span>
 						</li>
-					))}
-				</ul>
-				{code !== undefined && (
-					<pre id="broken-code" class="scroll">
-						{code}
-					</pre>
+					`,
 				)}
-			</>
-		),
+			</ul>
+			${code !== undefined ? html` <pre id="broken-code" class="scroll">${code}</pre> ` : ''}
+		`,
 	})
 }
 
 /** Runs code that was accepted, and opens it: or says which part of the link is broken. */
-function openCode(code: string, opened: string) {
-	const link: Check = {part: 'Link', ok: true, detail: `Holds ${code.length.toLocaleString('en')} characters of code.`}
-	let parsed: Parsed
+function openCode(code, opened) {
+	const link = {part: 'Link', ok: true, detail: `Holds ${code.length.toLocaleString('en')} characters of code.`}
+	/** @type {Parsed} */
+	let parsed
 	try {
 		parsed = parseCode(code)
 	} catch (error) {
-		const reason = (error as Error).message
+		const reason = error.message
 		// An error of the editor's own is about what the code builds; any other is the code failing to run.
-		const own = (error as Error).constructor === Error
+		const own = error.constructor === Error
 		return brokenLink(
 			[
 				link,
@@ -728,7 +750,7 @@ export async function openSharedLink() {
 	if (!fragment) return
 	history.replaceState(null, '', location.pathname + location.search)
 	const old = fragment.match(/^t=(.+)$/)?.[1]
-	let code: string
+	let code
 	try {
 		// A link from before links held code: the document, as data.
 		if (old) {
@@ -742,7 +764,7 @@ export async function openSharedLink() {
 			{
 				part: 'Link',
 				ok: false,
-				detail: `${(error as Error).message} (${fragment.length.toLocaleString('en')} characters after the #.)`,
+				detail: `${error.message} (${fragment.length.toLocaleString('en')} characters after the #.)`,
 			},
 			{part: 'Code', ok: null, detail: 'Not reached.'},
 			{part: 'Timeline', ok: null, detail: 'Not reached.'},
@@ -766,28 +788,25 @@ export async function openSharedLink() {
 		title: 'Open shared timeline',
 		wide: true,
 		confirm: 'Open',
-		body: () => (
-			<>
-				<p>
-					This link holds the code below. Opening it <b>runs it in this page</b> and replaces your timeline (Undo brings
-					it back). Only open code from someone you trust.
-				</p>
-				<pre id="shared-code" class="scroll">
-					{code}
-				</pre>
-			</>
-		),
+		body: () => html`
+			<p>
+				This link holds the code below. Opening it <b>runs it in this page</b> and replaces your timeline (Undo brings
+				it back). Only open code from someone you trust.
+			</p>
+			<pre id="shared-code" class="scroll">${code}</pre>
+		`,
 		onConfirm: () => openCode(code, 'Opened the shared timeline. Undo brings back yours.'),
 	})
 }
 
-function summary(checked: Doc) {
+/** @param {Doc} checked @returns {string} */
+function summary(checked) {
 	const keyframes = keyframeTimes(checked).length
 	return `${checked.layers.length} layers, ${keyframes} keyframes, ${checked.duration}ms.`
 }
 
 /** The times the transport steps between: the keyframes of the selected layer, or of all of them. */
-function stops(): number[] {
+function stops() {
 	const layers = current.layers[ui.layer] ? [current.layers[ui.layer]] : current.layers
 	return layers.flatMap(layer => Object.values(layer.tracks).flatMap(track => track.map(keyframe => keyframe.t)))
 }
@@ -799,10 +818,11 @@ function rest() {
 	player.seek(0)
 }
 
-/** Whether the user chose to play, and has not paused since: a new template then plays by itself. */
+/** Whether the user chose to play, and has not paused since. */
 let userPlays = false
 
-export const actions: Record<string, () => unknown> = {
+/** @type {Record<string, () => unknown>} */
+export const actions = {
 	create() {
 		replaceDoc({duration: 4000, layers: []})
 		rest()
@@ -830,20 +850,21 @@ export const actions: Record<string, () => unknown> = {
 			try {
 				return await navigator.share({title: 'tween.js timeline', url})
 			} catch (error) {
-				if ((error as Error).name === 'AbortError') return // the share sheet was dismissed
+				if (error.name === 'AbortError') return // the share sheet was dismissed
 			}
 		}
 
 		// No share sheet (most desktop browsers): copy the link, or show it.
 		if (await copy(url)) return toast('Link copied to the clipboard.')
-		message('Share', () => (
-			<>
+		message(
+			'Share',
+			() => html`
 				<p>Copy this link to share the timeline:</p>
 				<label>
-					<input readonly value={url} />
+					<input readonly value=${url} />
 				</label>
-			</>
-		))
+			`,
+		)
 		dialogElement?.querySelector('input')?.select()
 	},
 
@@ -851,15 +872,13 @@ export const actions: Record<string, () => unknown> = {
 		openDialog({
 			title: 'Scale',
 			confirm: 'Scale',
-			body: () => (
-				<>
-					<p>Stretch or squeeze the whole timeline in time. Keyframes keep their values and easings.</p>
-					<label>
-						Scale <input name="percent" type="number" min="1" max="10000" step="any" value="100" required /> %
-					</label>
-					<p>The timeline is {current.duration}ms long: 50% plays it twice as fast, 200% half as fast.</p>
-				</>
-			),
+			body: () => html`
+				<p>Stretch or squeeze the whole timeline in time. Keyframes keep their values and easings.</p>
+				<label>
+					Scale <input name="percent" type="number" min="1" max="10000" step="any" value="100" required /> %
+				</label>
+				<p>The timeline is ${current.duration}ms long: 50% plays it twice as fast, 200% half as fast.</p>
+			`,
 			onConfirm: fields => scaleTime(clamp(Number(fields.get('percent')) || 100, 1, 10000) / 100),
 		})
 	},
@@ -905,23 +924,21 @@ export const actions: Record<string, () => unknown> = {
 	check() {
 		try {
 			const {doc: checked, warnings} = parseCode(getCode())
-			message('Check code', () => (
-				<>
-					<p>
-						{warnings.length ? 'The code compiles, with notes:' : 'No problems found.'} {summary(checked)}
-					</p>
-					{warnings.map(warning => (
-						<pre class="warn">{warning}</pre>
-					))}
-				</>
-			))
+			message(
+				'Check code',
+				() => html`
+					<p>${warnings.length ? 'The code compiles, with notes:' : 'No problems found.'} ${summary(checked)}</p>
+					${warnings.map(warning => html` <pre class="warn">${warning}</pre> `)}
+				`,
+			)
 		} catch (error) {
-			message('Check code', () => (
-				<>
+			message(
+				'Check code',
+				() => html`
 					<p>The code does not compile. The timeline keeps its last working state until this is fixed.</p>
-					<pre class="error">{(error as Error).message}</pre>
-				</>
-			))
+					<pre class="error">${error.message}</pre>
+				`,
+			)
 		}
 	},
 
@@ -934,14 +951,13 @@ export const actions: Record<string, () => unknown> = {
 	},
 
 	about() {
-		message('About', () => (
-			<>
+		message(
+			'About',
+			() => html`
 				<p>
-					A small keyframe editor built on{' '}
-					<a href="https://github.com/tweenjs/tween.js" target="_blank" rel="noopener">
-						tween.js
-					</a>{' '}
-					{VERSION}: every timeline here is a <code>Timeline</code> of <code>Tween</code>s, and the code panel is that
+					A small keyframe editor built on
+					<a href="https://github.com/tweenjs/tween.js" target="_blank" rel="noopener">tween.js</a>
+					${VERSION}: every timeline here is a <code>Timeline</code> of <code>Tween</code>s, and the code panel is that
 					timeline as a module you can paste into your own project.
 				</p>
 				<p>
@@ -949,12 +965,10 @@ export const actions: Record<string, () => unknown> = {
 					nothing is uploaded.
 				</p>
 				<p>
-					<a href="docs/index.html" target="_blank" rel="noopener">
-						How to use the editor
-					</a>
+					<a href="docs/index.html" target="_blank" rel="noopener">How to use the editor</a>
 				</p>
-			</>
-		))
+			`,
+		)
 	},
 }
 
@@ -962,23 +976,27 @@ export const actions: Record<string, () => unknown> = {
 // Keyboard
 // ---------------------------------------------------------------------------
 
-export function onKeyDown(event: KeyboardEvent) {
+/** @param {KeyboardEvent} event */
+export function onKeyDown(event) {
 	if (dialogOpen()) return
-	const target = event.target as HTMLElement
+	const inField = event.composedPath().some(el => el instanceof HTMLElement && el.matches?.('input, textarea, select'))
+	if (inField) {
+		// File shortcuts also work while typing code.
+		const mod = event.ctrlKey || event.metaKey
+		const shortcut = mod && {s: 'save', o: 'open'}[event.key.toLowerCase()]
+		if (shortcut) {
+			event.preventDefault()
+			return actions[shortcut]()
+		}
+		return
+	}
+	const target = event.target
+	// Space on a focused button would also press it (buttons may live in shadow roots).
+	const onButton = event.composedPath().some(el => el instanceof HTMLButtonElement)
+	if (onButton && target instanceof HTMLElement) target.blur()
+
 	const mod = event.ctrlKey || event.metaKey
 	const key = event.key.toLowerCase()
-
-	// File shortcuts also work while typing code.
-	const shortcut = mod && ({s: 'save', o: 'open'} as Record<string, string>)[key]
-	if (shortcut) {
-		event.preventDefault()
-		return actions[shortcut]()
-	}
-
-	if (target.closest('input, textarea, select')) return
-	// Space on a focused button would also press it.
-	if (target instanceof HTMLButtonElement) target.blur()
-
 	const step = SNAP * (event.shiftKey ? 10 : 1)
 
 	if (mod && key === 'z') event.shiftKey ? redo() : undo()
@@ -1006,7 +1024,7 @@ function applyEmbed() {
 
 	const layer = current.layers.findIndex(item => item.name === query.get('select'))
 	if (layer !== -1) {
-		const prop = query.get('prop') as Prop | null
+		const prop = query.get('prop')
 		select(layer, prop && PROPS.includes(prop) ? prop : null, prop ? Number(query.get('key') ?? 0) : -1)
 	}
 	const seek = query.get('seek')
@@ -1019,10 +1037,11 @@ function applyEmbed() {
 	const title = query.get('menu')
 	if (title) {
 		requestAnimationFrame(() => {
-			const open = [...document.querySelectorAll<HTMLElement>('.menu-title')].find(item => item.textContent === title)
-			const sub = query.get('sub')
-			if (sub) document.querySelector(`[data-submenu="${sub}"]`)?.parentElement?.classList.add('open')
-			;(open?.nextElementSibling as HTMLElement | null)?.showPopover()
+			const menu = document.querySelector('timeline-menu')
+			const open = [...(menu?.shadowRoot?.querySelectorAll('.menu-title') ?? [])].find(
+				item => item.textContent === title,
+			)
+			open?.nextElementSibling?.showPopover?.()
 		})
 	}
 }
