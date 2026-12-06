@@ -1,19 +1,12 @@
 // Model tests: the compiler and the demo document, without a browser.
-// Run with `npm run test-model`. Vite loads the plain ES modules.
+// Run with `bun run test-model`. Plain ES modules, no build.
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {createServer} from 'vite'
-
-const server = await createServer({server: {middlewareMode: true}, appType: 'custom', logLevel: 'error'})
-const load = path => server.ssrLoadModule(path)
-
-const {generateCode, parseCode, normalizeDoc} = await load('/src/model/compiler.js')
-const {demo} = await load('/src/model/demo.js')
-const {fitCurveNodes, nodesToPath, pathToNodes, easingByName, curvePresets} = await load('/src/model/curveTools.js')
-const {curveEasing, cubicBezier} = await load('/src/model/easingCurve.js')
-const {encodeDoc, decodeDoc, encodeCode, decodeCode} = await load('/src/model/share.js')
-
-test.after(() => server.close())
+import {generateCode, parseCode, normalizeDoc} from '../src/model/compiler.js'
+import {demo} from '../src/model/demo.js'
+import {fitCurveNodes, nodesToPath, pathToNodes, easingByName, curvePresets} from '../src/model/curveTools.js'
+import {curveEasing, cubicBezier} from '../src/model/easingCurve.js'
+import {encodeDoc, decodeDoc, encodeCode, decodeCode} from '../src/model/share.js'
 
 const all = {Demo: demo}
 

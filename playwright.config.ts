@@ -13,7 +13,7 @@ export default defineConfig({
 	use: {baseURL: `http://localhost:${port}`, trace: 'retain-on-failure'},
 	projects: [{name: 'chromium', use: {...devices['Desktop Chrome'], viewport: {width: 1400, height: 900}}}],
 	webServer: {
-		command: dev ? 'bun run dev -- --strictPort' : 'bun run preview -- --strictPort',
+		command: dev ? 'bun run dev' : 'bun run preview',
 		port,
 		reuseExistingServer: !process.env.CI,
 	},
