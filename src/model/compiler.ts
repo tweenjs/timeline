@@ -23,8 +23,7 @@ import {
  *   `Timeline` classes and rebuilds the document from what it observed, so the
  *   code may be written freely (loops, labels, nested timelines, ...).
  *
- * The pieces are shared with the Kute.js and es6-tween migrations in
- * `migrate.ts`: they only differ in what they print and what they record.
+ * Generated code is a tween.js module with one plain object per layer.
  */
 
 export type Parsed = {doc: Doc; warnings: string[]}

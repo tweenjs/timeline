@@ -1,4 +1,3 @@
-import {templates} from '../model/templates'
 import {actions} from '../state'
 
 type Action = {action: string; label: string; hint?: string; note?: string; disabled?: boolean}
@@ -47,41 +46,6 @@ const menus: Array<{title: string; items: Item[]}> = [
 		items: [
 			{action: 'format', label: 'Format code'},
 			{action: 'check', label: 'Check code'},
-			'separator',
-			{
-				submenu: 'Migrations',
-				items: [
-					{
-						submenu: 'Import',
-						items: [
-							{action: 'import-es6-tween', label: 'Import from es6-tween…'},
-							{action: 'import-kute', label: 'Import from Kute.js…'},
-						],
-					},
-					{
-						submenu: 'Export',
-						items: [
-							{action: 'export-es6-tween', label: 'Export to es6-tween…'},
-							{action: 'export-kute', label: 'Export to Kute.js…'},
-						],
-					},
-				],
-			},
-		],
-	},
-	{
-		title: 'Templates',
-		items: [
-			{
-				submenu: 'Pre-ready',
-				items: templates.map(template => ({
-					action: 'template:' + template.name,
-					label: template.name,
-					note: template.description,
-				})),
-			},
-			{action: 'import-pack', label: 'Import templates pack…', hint: 'Soon', disabled: true},
-			{action: 'demo', label: 'Demo', hint: 'The starting timeline'},
 		],
 	},
 	{

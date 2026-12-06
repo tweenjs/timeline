@@ -22,14 +22,6 @@ async function scrubTo(page: Page, ms: number) {
 
 async function choose(page: Page, title: string, action: string) {
 	await page.locator('.menu-title', {hasText: title}).click()
-	const path = action.startsWith('template:')
-		? ['Pre-ready']
-		: /^import-(es6-tween|kute)$/.test(action)
-			? ['Migrations', 'Import']
-			: action.startsWith('export-')
-				? ['Migrations', 'Export']
-				: []
-	for (const submenu of path) await page.locator(`.menu-items:popover-open [data-submenu="${submenu}"]`).hover()
 	await page.locator(`.menu-items:popover-open [data-action="${action}"]`).click()
 }
 
@@ -111,8 +103,7 @@ test.describe('pictures of the editor', () => {
 		['menu-file', 'File', []],
 		['menu-edit', 'Edit', []],
 		['menu-media', 'Media', []],
-		['menu-format', 'Format', ['Migrations']],
-		['menu-templates', 'Templates', ['Pre-ready']],
+		['menu-format', 'Format', []],
 	] as Array<[string, string, string[]]>) {
 		test(name, async ({page}) => {
 			await ball(page)
@@ -120,8 +111,6 @@ test.describe('pictures of the editor', () => {
 			await title_.click()
 			const open = page.locator('.menu-items:popover-open')
 			for (const submenu of submenus) await open.locator(`[data-submenu="${submenu}"]`).hover()
-			if (name === 'menu-format') await open.locator('[data-submenu="Import"]').hover()
-			if (name === 'menu-templates') await open.locator('[data-action="template:Sign-in flow"]').hover()
 			await themed(page, name, () =>
 				around(page, [title_, open, page.locator('.menu-items:popover-open .menu-items')], 16),
 			)
@@ -170,7 +159,8 @@ test.describe('pictures of the editor', () => {
 	})
 
 	test('code-three', async ({page}) => {
-		await choose(page, 'Templates', 'template:Black hole')
+		await page.locator('.row.layer', {hasText: 'Card'}).click()
+		await page.locator('[data-layer-field="shape"]').selectOption('three')
 		await expect(page.locator('#code-status')).toHaveText('In sync')
 		await expect(code(page)).toHaveValue(/^import \* as THREE from 'three'$/m)
 		await page.waitForTimeout(500)
@@ -226,58 +216,4 @@ test.describe('pictures of the editor', () => {
 		await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 30)
 		await themed(page, 'locked-playing')
 	})
-
-	for (const action of ['import-es6-tween', 'export-es6-tween']) {
-		test(action.startsWith('import') ? 'migrate-import' : 'migrate-export', async ({page}) => {
-			await ball(page)
-			await choose(page, 'Format', action)
-			await expect(page.locator('#dialog')).toBeVisible()
-			await rest(page)
-			await themed(page, action.startsWith('import') ? 'migrate-import' : 'migrate-export', () =>
-				around(page, [page.locator('#dialog')], 28),
-			)
-		})
-	}
-})
-
-// The stage of each template, at a moment that shows what it is.
-const MOMENTS: Array<[string, string, number]> = [
-	['template-dot-globe', 'Dot globe', 2000],
-	['template-double-helix', 'Double helix', 2000],
-	['template-planet-and-moons', 'Planet and moons', 3000],
-	['template-card-carousel', 'Card carousel', 2400],
-	['template-warp-tunnel', 'Warp tunnel', 2400],
-	['template-sign-in-flow', 'Sign-in flow', 5200],
-	['template-launch-film', 'Launch film', 7000],
-	['template-dashboard', 'Dashboard', 8400],
-	['template-black-hole', 'Black hole', 3000],
-]
-
-test.describe('pictures of the templates', () => {
-	for (const [file, name, time] of MOMENTS) {
-		test(file, async ({page}) => {
-			await page.goto('/')
-			await expect(page.locator('.row.layer')).toHaveCount(3)
-			await page.emulateMedia({colorScheme: 'light', reducedMotion: 'reduce'})
-			await choose(page, 'Templates', 'template:' + name)
-			await expect(page.locator('#code-status')).toHaveText('In sync')
-			await expect(page.locator('#play')).toHaveAttribute('aria-pressed', 'false')
-			// Hide the panel of code: it would only slow the stepping down.
-			await page.locator('#toggle-code').click()
-			await page.keyboard.press('Home')
-			for (let at = 0; at < time; at += 100) await page.keyboard.press('Shift+ArrowRight')
-			await expect(page.locator('#time')).toHaveText(new RegExp('^' + (time / 1000).toFixed(2)))
-			if (name === 'Black hole') {
-				await expect(page.locator('canvas.scene3d')).toBeVisible()
-				await expect(async () =>
-					expect((await page.locator('canvas.scene3d').screenshot()).length).toBeGreaterThan(12_000),
-				).toPass({timeout: 60_000})
-			}
-			await page.waitForTimeout(300)
-			// The WebGL picture is noisy: at the page's own size it stays small enough.
-			await page
-				.locator('#comp')
-				.screenshot({path: `${OUT}/${file}.png`, scale: name === 'Black hole' ? 'css' : 'device'})
-		})
-	}
 })
