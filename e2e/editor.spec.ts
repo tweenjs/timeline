@@ -25,7 +25,7 @@ async function choose(page: Page, title: string, action: string) {
 	await page.locator(`.menu-items:popover-open [data-action="${action}"]`).click()
 }
 
-/** Solid reports mistakes (untracked reads, writes in owned scopes) on the console in dev mode. */
+/** The editor must stay silent on the console: warnings and errors fail the run. */
 const problems = new WeakMap<Page, string[]>()
 
 test.describe('timeline editor', () => {

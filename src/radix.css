@@ -1,14 +1,14 @@
 /*
  * The design system: Radix (https://www.radix-ui.com), as CSS and nothing else.
  *
- * Radix's components are written for React and this editor for Solid, so what
- * is used is what does not depend on either:
+ * Radix's components are written for React and this editor uses
+ * dependency-free custom elements, so what is shared needs neither:
  *
  * - Radix Colors (`@radix-ui/colors`), twelve steps per scale: 1-2 backgrounds,
  *   3-5 controls (at rest, under the pointer, pressed), 6-8 borders, 9-10 solid
  *   colours, 11-12 text. The `a` steps are the same colours as transparency.
- *   `scripts/radix-scales.mjs` joins each light and dark file into
- *   `radix-scales.css` with `light-dark()`: the page's `color-scheme` picks.
+ *   `radix-scales.css` joins each light and dark scale with `light-dark()`:
+ *   the page's `color-scheme` picks. The joined scales are committed.
  * - The space, type, radius and shadow scales of Radix Themes, under its names.
  *
  * As in Radix Themes the interface uses two aliases, `--gray-*` (slate) and
@@ -118,7 +118,7 @@
 		0 16px 36px -20px light-dark(var(--gray-a7), var(--black-a11));
 }
 
-/* The theme switcher: nothing chosen follows the system, a choice (see theme.ts) overrides it. */
+/* The theme switcher: nothing chosen follows the system, a choice (see theme.js) overrides it. */
 :root[data-theme='light'] {
 	color-scheme: light;
 }
