@@ -37,22 +37,21 @@
 		"docs:shots": "playwright test -c scripts/docs-shots/playwright.config.ts"
 	},
 	"dependencies": {
-		"@lezer/highlight": "^1.2.5",
-		"@lezer/javascript": "^1.5.7",
-		"@solidjs/web": "^2.0.4",
-		"@tweenjs/tween.js": "github:tweenjs/tween.js#09f2a635d7021d4f0c6be50a182ebc5be79ee2ba",
-		"solid-js": "^2.0.4",
-		"three": "^0.187.0"
+		"@tweenjs/tween.js": "github:tweenjs/tween.js#09f2a635d7021d4f0c6be50a182ebc5be79ee2ba"
 	},
 	"devDependencies": {
+		"@lezer/highlight": "^1.2.5",
+		"@lezer/javascript": "^1.5.7",
 		"@playwright/test": "1.63.0",
-		"@radix-ui/colors": "3.0.0",
-		"@solidjs/vite-plugin": "^3.0.1",
 		"@types/node": "^26.6.10",
 		"@types/three": "^0.187.0",
+		"@web/test-runner": "^0.20.2",
+		"@web/test-runner-mocha": "^0.4.0",
+		"@web/test-runner-playwright": "^0.11.0",
 		"docsify": "^5.1.0",
+		"five-server": "^0.4.4",
 		"prettier": "^3.10.1",
-		"typescript": "^5.9.0",
-		"vite": "^8.3.8"
+		"three": "^0.187.0",
+		"typescript": "^5.9.0"
 	}
 }
