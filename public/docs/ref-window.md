@@ -73,7 +73,7 @@ While it plays, **nothing can be moved or changed**. The Properties fields, the 
 <figcaption>A refused drag while playing. The fields are greyed out; the toast says why.</figcaption>
 </figure>
 
-Still available while it plays: selecting layers, rows and keyframes, scrubbing the ruler, zoom, Pause, Stop, Prev and Forward, the toggles, Undo and Redo, the menus that replace the timeline (Create, Open, templates, imports) and typing in the Code panel. See [Timeline, keyframes and playback](ref-timeline?id=the-editing-lock) for the details.
+Still available while it plays: selecting layers, rows and keyframes, scrubbing the ruler, zoom, Pause, Stop, Prev and Forward, the toggles, Undo and Redo, the menus that replace the timeline (Create, Open) and typing in the Code panel. See [Timeline, keyframes and playback](ref-timeline?id=the-editing-lock) for the details.
 
 ## What is saved
 

@@ -3,9 +3,8 @@ import {embedded, embedQuery} from './embed'
 import {createSignal, createStore, flush, snapshot} from 'solid-js'
 import type {JSX} from '@solidjs/web'
 import {generateCode, normalizeDoc, parseCode, syntaxProblem, type Parsed} from './model/compiler'
-import {DIALECTS, exporters, importers, type Dialect} from './model/migrate'
 import {decodeCode, decodeDoc, shareUrl} from './model/share'
-import {demo, templates} from './model/templates'
+import {demo} from './model/demo'
 import {
 	COMP,
 	PROPS,
@@ -787,109 +786,6 @@ function summary(checked: Doc) {
 	return `${checked.layers.length} layers, ${keyframes} keyframes, ${checked.duration}ms.`
 }
 
-/** Shows the timeline as code for another library. */
-function exportTo(dialect: Dialect) {
-	const code = exporters[dialect](current)
-	const name = `timeline.${dialect}.js`
-	const [copied, setCopied] = createSignal(false)
-
-	openDialog({
-		title: `Export to ${DIALECTS[dialect]}`,
-		wide: true,
-		body: () => (
-			<>
-				<p>
-					The timeline as {DIALECTS[dialect]} code. Curves drawn with the curve tool become{' '}
-					<a href="https://www.npmjs.com/package/owneasing" target="_blank" rel="noopener">
-						owneasing
-					</a>{' '}
-					paths.
-				</p>
-				<textarea id="migrated" readonly spellcheck={false} wrap="off" value={code} />
-				<p>
-					{dialect === 'kute'
-						? 'Kute.js animates elements, and one tween writes its element’s whole transform: the comment at the top lists the (nested) elements this code expects. Positions and angles are whole numbers.'
-						: 'One es6-tween Timeline: each tween is a plain {from, to, duration} object, added at its time. {startTime: 0} makes those times count from the start of the timeline.'}
-				</p>
-				<div class="dialog-tools">
-					<button
-						type="button"
-						onClick={async () => {
-							if (await copy(code)) setCopied(true)
-							else (document.getElementById('migrated') as HTMLTextAreaElement).select()
-						}}
-					>
-						{copied() ? 'Copied' : 'Copy'}
-					</button>
-					<button type="button" data-download onClick={() => download(name, code)}>
-						Download {name}
-					</button>
-				</div>
-			</>
-		),
-	})
-}
-
-/** Reads code written for another library into the timeline. */
-function importFrom(dialect: Dialect) {
-	const [problem, setProblem] = createSignal('')
-	let field!: HTMLTextAreaElement
-
-	const run = () => {
-		let result: Parsed
-		try {
-			result = importers[dialect](field.value)
-		} catch (error) {
-			setProblem((error as Error).message)
-			return
-		}
-		closeDialog()
-		replaceDoc(result.doc)
-		rest()
-		if (result.warnings.length) setStatus('warn', result.warnings.join(' '))
-		toast(`Imported from ${DIALECTS[dialect]}: ${summary(result.doc)}`)
-	}
-
-	openDialog({
-		title: `Import from ${DIALECTS[dialect]}`,
-		wide: true,
-		body: () => (
-			<>
-				<p>
-					Paste {DIALECTS[dialect]} code, or open a file. The code is run to see what it animates:{' '}
-					<b>only import code you trust.</b>
-				</p>
-				<textarea
-					id="import-code"
-					ref={field}
-					spellcheck={false}
-					wrap="off"
-					placeholder={
-						dialect === 'kute'
-							? "KUTE.fromTo('#box', {translateX: 0}, {translateX: 200}, {duration: 1000}).start()"
-							: 'new Tween(box).to({x: 200}, 1000).start()'
-					}
-				/>
-				{problem() && <pre class="error">{problem()}</pre>}
-				<div class="dialog-tools">
-					<button
-						type="button"
-						onClick={async () => {
-							const file = await pickFile()
-							if (file) field.value = await file.text()
-						}}
-					>
-						Open file…
-					</button>
-					<button type="button" class="solid" data-import onClick={run}>
-						Import
-					</button>
-				</div>
-			</>
-		),
-	})
-}
-
 /** The times the transport steps between: the keyframes of the selected layer, or of all of them. */
 function stops(): number[] {
 	const layers = current.layers[ui.layer] ? [current.layers[ui.layer]] : current.layers
@@ -1029,14 +925,9 @@ export const actions: Record<string, () => unknown> = {
 		}
 	},
 
-	'export-es6-tween': () => exportTo('es6-tween'),
-	'export-kute': () => exportTo('kute'),
-	'import-es6-tween': () => importFrom('es6-tween'),
-	'import-kute': () => importFrom('kute'),
-
 	demo() {
 		replaceDoc(demo())
-		// Like a template: it plays if the user was playing.
+		// It plays if the user was playing.
 		player.pause()
 		player.seek(0)
 		if (userPlays) player.play()
@@ -1065,17 +956,6 @@ export const actions: Record<string, () => unknown> = {
 			</>
 		))
 	},
-}
-
-for (const template of templates) {
-	actions['template:' + template.name] = () => {
-		replaceDoc(template.make())
-		// A template plays if the user was playing, and is otherwise at 0s, paused.
-		player.pause()
-		player.seek(0)
-		if (userPlays) player.play()
-		toast(`${template.name}: ${userPlays ? 'Space pauses' : 'Space plays'}, Undo brings back your timeline.`)
-	}
 }
 
 // ---------------------------------------------------------------------------
@@ -1123,8 +1003,6 @@ export function onKeyDown(event: KeyboardEvent) {
 function applyEmbed() {
 	const query = embedQuery
 	quiet = true
-	const template = query.get('template')
-	if (template) actions['template:' + template]?.()
 
 	const layer = current.layers.findIndex(item => item.name === query.get('select'))
 	if (layer !== -1) {
