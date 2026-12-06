@@ -1,14 +1,18 @@
 /**
  * The tokenizer: Lezer's JavaScript grammar (the parser CodeMirror 6 uses).
- * It is a lazy chunk (see mirror.ts), so none of it loads until the Code box
+ * It is a lazy chunk (see mirror.js), so none of it loads until the Code box
  * has code to show.
  */
 import {parser} from '@lezer/javascript'
 import {highlightTree, tagHighlighter, tags as t} from '@lezer/highlight'
 
-/** Each kind of token is a CSS highlight named `code-<kind>`: see highlight.css. */
-export const KINDS = ['kw', 'str', 'esc', 'num', 'atom', 'com', 'prop', 'def', 'fn', 'type', 'op', 'punct'] as const
-export type Kind = (typeof KINDS)[number]
+/**
+ * Each kind of token is a CSS highlight named `code-<kind>`.
+ * @typedef {'kw' | 'str' | 'esc' | 'num' | 'atom' | 'com' | 'prop' | 'def' | 'fn' | 'type' | 'op' | 'punct'} Kind
+ */
+
+/** Each kind of token is a CSS highlight named `code-<kind>`. */
+export const KINDS = ['kw', 'str', 'esc', 'num', 'atom', 'com', 'prop', 'def', 'fn', 'type', 'op', 'punct']
 
 const highlighter = tagHighlighter([
 	{tag: [t.keyword, t.moduleKeyword, t.controlKeyword, t.definitionKeyword, t.operatorKeyword], class: 'kw'},
@@ -28,11 +32,16 @@ const highlighter = tagHighlighter([
 	{tag: t.punctuation, class: 'punct'},
 ])
 
-/** The tokens of `text` that have a colour: `[from, to, kind]`, in order. */
-export function tokens(text: string): Array<[number, number, Kind]> {
-	const found: Array<[number, number, Kind]> = []
+/**
+ * The tokens of `text` that have a colour: `[from, to, kind]`, in order.
+ * @param {string} text
+ * @returns {Array<[number, number, Kind]>}
+ */
+export function tokens(text) {
+	/** @type {Array<[number, number, Kind]>} */
+	const found = []
 	highlightTree(parser.parse(text), highlighter, (from, to, kind) => {
-		found.push([from, to, kind as Kind])
+		found.push([from, to, /** @type {Kind} */ (kind)])
 	})
 	return found
 }

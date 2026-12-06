@@ -1,7 +1,6 @@
 import {defineConfig, devices} from '@playwright/test'
 
-// E2E_MODE=dev runs against the dev server, where Solid reports mistakes that
-// the production build stays silent about.
+// E2E_MODE=dev runs against the dev server; the assembled site is tested otherwise.
 const dev = process.env.E2E_MODE === 'dev'
 const port = dev ? 5173 : 4173
 

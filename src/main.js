@@ -8,7 +8,6 @@ import './components/TimelinePanel.js'
 import './components/CurveEditor.js'
 import './layout.js'
 import {onKeyDown, openSharedLink, start, subscribe, ui} from './state.js'
-import './styles.css'
 
 const root = /** @type {HTMLElement | null} */ (document.getElementById('root'))
 if (!root) throw new Error('Missing #root')

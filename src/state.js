@@ -16,7 +16,7 @@ import {saveTheme, storedTheme} from './theme.js'
  *   redraws (by notifying subscribers: every custom element re-renders).
  * - `current` is the same object as `doc`.
  * - `player` owns the playhead. Nothing that changes on every frame is
- *   state (see player.ts): frame listeners write to the DOM directly.
+ *   state (see player.js): frame listeners write to the DOM directly.
  *
  * @typedef {import('./model/types.js').Doc} Doc
  * @typedef {import('./model/types.js').Keyframe} Keyframe
@@ -1017,7 +1017,7 @@ export function onKeyDown(event) {
 	event.preventDefault()
 }
 
-/** What the address of an embedded editor asks for: see embed.ts. */
+/** What the address of an embedded editor asks for: see embed.js. */
 function applyEmbed() {
 	const query = embedQuery
 	quiet = true

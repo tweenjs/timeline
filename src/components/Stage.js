@@ -10,7 +10,7 @@ import {controlsCss} from '../lib/controls.css.js'
 /** @typedef {import('../model/types.js').Keyframe} Keyframe */
 /** @typedef {import('../model/curveTools.js').EasingFn} EasingFn */
 /** @typedef {import('../model/scenes.js').SceneCode} SceneCode */
-/** @typedef {import('../scene3d/run').SceneView} SceneView */
+/** @typedef {import('../scene3d/run.js').SceneView} SceneView */
 
 let compScale = 1
 
@@ -20,7 +20,7 @@ const written = new WeakMap()
 
 /**
  * The three.js scenes on the stage, by canvas. A scene is the layer's own code
- * (see model/scenes.ts): scene3d/run.ts runs it. That module, and three.js with
+ * (see model/scenes.js): scene3d/run.js runs it. That module, and three.js with
  * it, is only loaded once a document has such a layer.
  * @typedef {{layer: number, view?: SceneView, failed?: boolean}} Scene3d
  */
@@ -38,7 +38,7 @@ function fail(canvas, scene, error) {
 function mountScene(canvas, layer, code) {
 	const scene = {layer}
 	scenes.set(canvas, scene)
-	import('../scene3d/run')
+	import('../scene3d/run.js')
 		.then(({mountScene}) => {
 			if (!scenes.has(canvas)) return
 			scene.view = mountScene(canvas, code)

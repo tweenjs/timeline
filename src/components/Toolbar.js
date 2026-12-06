@@ -66,7 +66,7 @@ label {
 export class TimelineTransport extends Base {
 	connectedCallback() {
 		this.unsubscribeStore = subscribe(() => this.update())
-		// The time readout follows the playhead without being state: see player.ts.
+		// The time readout follows the playhead without being state: see player.js.
 		this.unslow = player.onSlow(() => {
 			const element = this.shadowRoot?.querySelector('#time')
 			if (!element) return

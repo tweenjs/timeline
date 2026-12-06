@@ -6,17 +6,17 @@ import * as Pass from 'three/addons/postprocessing/Pass.js'
 import * as RenderPass from 'three/addons/postprocessing/RenderPass.js'
 import * as ShaderPass from 'three/addons/postprocessing/ShaderPass.js'
 import * as UnrealBloomPass from 'three/addons/postprocessing/UnrealBloomPass.js'
-import type {SceneCode} from '../model/scenes'
+/** @typedef {import('../model/scenes.js').SceneCode} SceneCode */
 
 /**
  * Runs the scene of a three.js layer: the code that is in the code panel.
  *
  * A scene's imports are resolved here rather than by the browser, because the
  * code is text in the editor, not a file. These are the modules it can import.
- * This file is its own chunk: three.js is only loaded once a document has a
- * three.js layer.
+ * This file is only loaded once a document has a three.js layer.
  */
-const MODULES: Record<string, Record<string, unknown>> = {
+/** @type {Object<string, Object<string, unknown>>} */
+const MODULES = {
 	three: THREE,
 	'three/addons/geometries/RoundedBoxGeometry.js': RoundedBoxGeometry,
 	'three/addons/postprocessing/EffectComposer.js': EffectComposer,
@@ -27,23 +27,33 @@ const MODULES: Record<string, Record<string, unknown>> = {
 	'three/addons/postprocessing/UnrealBloomPass.js': UnrealBloomPass,
 }
 
-/** What a scene is drawn from: the playhead, and the layer at that moment. */
-export type SceneFrame = {
-	time: number
-	duration: number
-	playing: boolean
-	width: number
-	height: number
-	x: number
-	y: number
-	scale: number
-	rotation: number
-	opacity: number
-}
-export type SceneView = {draw(frame: SceneFrame): void; dispose?(): void}
+/**
+ * What a scene is drawn from: the playhead, and the layer at that moment.
+ * @typedef {object} SceneFrame
+ * @property {number} time
+ * @property {number} duration
+ * @property {boolean} playing
+ * @property {number} width
+ * @property {number} height
+ * @property {number} x
+ * @property {number} y
+ * @property {number} scale
+ * @property {number} rotation
+ * @property {number} opacity
+ */
 
-/** The names an import statement brings in, with what they are. */
-function bindings(statement: string): Array<[string, unknown]> {
+/**
+ * @typedef {object} SceneView
+ * @property {(frame: SceneFrame) => void} draw
+ * @property {(() => void)} [dispose]
+ */
+
+/**
+ * The names an import statement brings in, with what they are.
+ * @param {string} statement
+ * @returns {Array<[string, unknown]>}
+ */
+function bindings(statement) {
 	const match = statement.match(/^import\s+([\s\S]+?)\s+from\s*['"]([^'"]+)['"]$/)
 	if (!match) throw new Error('This import cannot be read: ' + statement)
 	const path = match[2].replace(/^three\/examples\/jsm\//, 'three/addons/')
@@ -52,7 +62,8 @@ function bindings(statement: string): Array<[string, unknown]> {
 		throw new Error(`'${match[2]}' cannot be imported in the editor. It has: ${Object.keys(MODULES).join(', ')}.`)
 	}
 
-	const found: Array<[string, unknown]> = []
+	/** @type {Array<[string, unknown]>} */
+	const found = []
 	let clause = match[1]
 	const named = clause.match(/\{([^}]*)\}/)
 	if (named) {
@@ -74,8 +85,13 @@ function bindings(statement: string): Array<[string, unknown]> {
 	return found
 }
 
-/** Builds the scene on a canvas. Throws what the scene's code throws. */
-export function mountScene(canvas: HTMLCanvasElement, scene: SceneCode): SceneView {
+/**
+ * Builds the scene on a canvas. Throws what the scene's code throws.
+ * @param {HTMLCanvasElement} canvas
+ * @param {SceneCode} scene
+ * @returns {SceneView}
+ */
+export function mountScene(canvas, scene) {
 	const scope = scene.imports.flatMap(bindings)
 	const make = new Function(...scope.map(([name]) => name), `'use strict'\nreturn (${scene.source}\n)`)(
 		...scope.map(([, value]) => value),

@@ -6,7 +6,7 @@
  * transparent (what stays on top of it is the caret, the selection and the
  * typing). The colours are not elements: they are ranges of the one text node of
  * the `<pre>` (`StaticRange`, which the browser does not have to keep up to date),
- * painted by the CSS Custom Highlight API (`::highlight()`, in highlight.css),
+ * painted by the CSS Custom Highlight API (`::highlight()`, in CodePanel.js),
  * and only the lines in view and around them have any. So a document of 150 KB is one node, and no span is created
  * or laid out.
  *
@@ -14,20 +14,29 @@
  * tokenizer, debounced, catches up after it. Where the Highlight API is missing, or the
  * code is too big, the textarea shows its plain text.
  */
-import type {Kind} from './lezer'
+/** @typedef {import('./lezer.js').Kind} Kind */
 
 /** More than this is shown plain: tokenizing it would be slower than typing. */
 const LIMIT = 600_000
 /** The wait after the last change before the tokenizer runs again. */
 const DELAY = 60
 
-type Highlights = Map<string, unknown> & {set(name: string, value: unknown): void; delete(name: string): void}
-const registry = (): Highlights | undefined => (globalThis.CSS as unknown as {highlights?: Highlights})?.highlights
-const supported = () => !!registry() && typeof (globalThis as {Highlight?: unknown}).Highlight === 'function'
+/**
+ * @typedef {Map<string, unknown> & {set(name: string, value: unknown): void, delete(name: string): void}} Highlights
+ */
+/** @returns {Highlights | undefined} */
+const registry = () =>
+	/** @type {{highlights?: Highlights} | undefined} */ (/** @type {unknown} */ (globalThis.CSS))?.highlights
+const supported = () =>
+	!!registry() && typeof (/** @type {{Highlight?: unknown}} */ (globalThis).Highlight) === 'function'
 
-/** Makes `area` highlighted; returns what undoes it. */
-export function attachHighlight(area: HTMLTextAreaElement): () => void {
-	const box = area.parentElement!
+/**
+ * Makes `area` highlighted; returns what undoes it.
+ * @param {HTMLTextAreaElement} area
+ * @returns {() => void}
+ */
+export function attachHighlight(area) {
+	const box = /** @type {HTMLElement} */ (area.parentElement)
 	if (!supported()) return () => {}
 
 	const mirror = document.createElement('pre')
@@ -39,18 +48,22 @@ export function attachHighlight(area: HTMLTextAreaElement): () => void {
 
 	let shown = ''
 	// The tokens of `shown`, where each of its lines starts, and which lines are coloured.
-	let found: Array<[number, number, Kind]> = []
-	let lines: number[] = [0]
+	/** @type {Array<[number, number, Kind]>} */
+	let found = []
+	/** @type {number[]} */
+	let lines = [0]
 	let covered = [1, 0]
 	let moving = 0
 	let timer = 0
-	let tokenize: ((text: string) => Array<[number, number, Kind]>) | undefined
+	/** @type {((text: string) => Array<[number, number, Kind]>) | undefined} */
+	let tokenize
 	let loading = false
 	let disposed = false
-	const kinds = new Set<string>()
+	/** @type {Set<string>} */
+	const kinds = new Set()
 
 	const clear = () => {
-		for (const kind of kinds) registry()!.delete('code-' + kind)
+		for (const kind of kinds) registry()?.delete('code-' + kind)
 		kinds.clear()
 		box.classList.remove('highlighted')
 		found = []
@@ -63,7 +76,7 @@ export function attachHighlight(area: HTMLTextAreaElement): () => void {
 		if (!tokenize) {
 			if (loading) return
 			loading = true
-			import('./lezer').then(
+			import('./lezer.js').then(
 				module => {
 					tokenize = module.tokens
 					loading = false
@@ -110,7 +123,7 @@ export function attachHighlight(area: HTMLTextAreaElement): () => void {
 			if (found[middle][1] <= from) low = middle + 1
 			else high = middle
 		}
-		const ranges = new Map<string, StaticRange[]>()
+		const ranges = /** @type {Map<string, StaticRange[]>} */ (new Map())
 		for (let i = low; i < found.length && found[i][0] < to; i++) {
 			const [start, end, kind] = found[i]
 			// Static: a live Range is updated by the browser at every edit of the text.
@@ -119,11 +132,11 @@ export function attachHighlight(area: HTMLTextAreaElement): () => void {
 			if (list) list.push(range)
 			else ranges.set(kind, [range])
 		}
-		const Highlight = (globalThis as unknown as {Highlight: new (...ranges: StaticRange[]) => unknown}).Highlight
-		for (const kind of kinds) if (!ranges.has(kind)) registry()!.delete('code-' + kind)
+		const Highlight = /** @type {{Highlight: new (...ranges: StaticRange[]) => unknown}} */ (globalThis).Highlight
+		for (const kind of kinds) if (!ranges.has(kind)) registry()?.delete('code-' + kind)
 		kinds.clear()
 		for (const [kind, list] of ranges) {
-			registry()!.set('code-' + kind, new Highlight(...list))
+			registry()?.set('code-' + kind, new Highlight(...list))
 			kinds.add(kind)
 		}
 		box.classList.add('highlighted')
@@ -160,14 +173,17 @@ export function attachHighlight(area: HTMLTextAreaElement): () => void {
 	}
 
 	// The editor sets `value` from code, which fires no event: follow it there too.
-	const descriptor = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!
+	const descriptor = /** @type {PropertyDescriptor} */ (
+		Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+	)
 	Object.defineProperty(area, 'value', {
 		configurable: true,
 		get() {
-			return descriptor.get!.call(this)
+			return descriptor.get?.call(this)
 		},
-		set(value: string) {
-			descriptor.set!.call(this, value)
+		/** @param {string} value */
+		set(value) {
+			descriptor.set?.call(this, value)
 			sync()
 			scroll()
 		},
@@ -183,7 +199,7 @@ export function attachHighlight(area: HTMLTextAreaElement): () => void {
 		cancelAnimationFrame(moving)
 		area.removeEventListener('input', sync)
 		area.removeEventListener('scroll', scroll)
-		delete (area as {value?: unknown}).value
+		Reflect.deleteProperty(area, 'value')
 		clear()
 		mirror.remove()
 	}

@@ -1,4 +1,4 @@
-import {attachHighlight} from '../highlight/mirror'
+import {attachHighlight} from '../highlight/mirror.js'
 import {codeTyped, getCode, registerCode, subscribe, ui} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html} from '../lib/nimble/html.js'

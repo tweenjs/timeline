@@ -7,7 +7,7 @@
  * system. `system` has no attribute. A few lines in `index.html` set the
  * attribute before the first paint, so the page never flashes the wrong theme.
  */
-import {embedded} from './embed'
+import {embedded} from './embed.js'
 
 /** @typedef {'system' | 'light' | 'dark'} Theme */
 /** @type {Theme[]} */
