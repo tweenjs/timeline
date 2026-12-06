@@ -2,16 +2,16 @@
 
 A layer does not have to be a rectangle, a circle or a text. A layer with the shape **`three`** is a 3D scene drawn with [three.js](https://threejs.org/), and the drawing is **real code**: a function in the code panel, next to the timeline, with real `import` lines for three.js at the top of the code. You can read it, change it, and it is saved, shared and undone with the timeline like everything else.
 
-<figure class="themed"><img class="light" src="img/code-three.png" alt="The code panel on the Black hole template: the three.js import lines and the beginning of the scene function." loading="lazy"><img class="dark" src="img/code-three-dark.png" alt="The same code panel in the dark theme." loading="lazy"><figcaption>The code panel on the Black hole template: its imports, and the scene function that draws it.</figcaption></figure>
+<figure class="themed"><img class="light" src="img/code-three.png" alt="The code panel on a three.js layer: the three.js import lines and the beginning of the scene function." loading="lazy"><img class="dark" src="img/code-three-dark.png" alt="The same code panel in the dark theme." loading="lazy"><figcaption>The code panel on a three.js layer: its imports, and the scene function that draws it.</figcaption></figure>
 
 ## Add a scene
 
 There are two ways to get one:
 
 - **Change a layer's shape.** Select a layer, and in the Properties panel set **Shape** to `three`. The layer gets a small spinning cube, and its code appears in the code panel ([`scene3d/cube.js`](ref-scene) is its source).
-- **Open the Black hole template** from **Templates › Pre-ready**. It is one `three` layer and two captions, and the scene is a simulation of light bent around a black hole, with planets, a star and a belt of rocks.
+- **Use the built-in black hole scene.** A layer with the old `blackhole` shape opens with a simulation of light bent around a black hole, with planets, a star and a belt of rocks.
 
-<figure><img src="img/template-black-hole.png" alt="The Black hole template on the stage: a glowing accretion disk around a black disc, with a ringed planet." loading="lazy"><figcaption>Black hole: one layer, drawn by about 1,300 lines of three.js code.</figcaption></figure>
+<figure><img src="img/template-black-hole.png" alt="Example black hole scene on the stage: a glowing accretion disk around a black disc, with a ringed planet." loading="lazy"><figcaption>Example black hole scene: one layer, drawn by about 1,300 lines of three.js code.</figcaption></figure>
 
 > [!NOTE]
 > three.js is big, so it is loaded only when a timeline has a `three` layer. The first time may take a moment.
@@ -107,13 +107,13 @@ A `three` layer has the same five properties as every layer, and they are how th
 | `opacity`           | The canvas fades.                                                                     | `frame.opacity`                                                   |
 | `rotation`, `scale` | **Not** applied to the picture: a 3D scene is not turned or scaled like a flat image. | `frame.rotation`, `frame.scale`: the scene uses them as it likes. |
 
-In the cube, `rotation` turns the cube and `scale` moves the camera closer. In the Black hole, `rotation` is where the camera is on its orbit around the hole (-70° to 290°: once around, so the film loops) and `scale` is how close it is (1 far, 1.5 close over the disk). So you animate a 3D scene with the keyframes and curves you already know.
+In the cube, `rotation` turns the cube and `scale` moves the camera closer. In the black hole scene, `rotation` is where the camera is on its orbit around the hole (-70° to 290°: once around, so the film loops) and `scale` is how close it is (1 far, 1.5 close over the disk). So you animate a 3D scene with the keyframes and curves you already know.
 
 The canvas has the layer's `width` and `height` and sits on a black background; the `color` field is not used for a `three` layer.
 
 ## Edit a scene, live
 
-Because the scene is code, you can change it and see the result. Open the **Black hole** template, find a line such as `const starCount = 7000` in the code panel and make it `500`. A moment after you stop typing the status reads **In sync**, the canvas is built again, and the sky has far fewer stars.
+Because the scene is code, you can change it and see the result. In the black hole scene, find a line such as `const starCount = 7000` in the code panel and make it `500`. A moment after you stop typing the status reads **In sync**, the canvas is built again, and the sky has far fewer stars.
 
 > [!IMPORTANT]
 > A new canvas is made every time the scene's code changes, because a WebGL context cannot be reused. Playing and scrubbing do not rebuild it.

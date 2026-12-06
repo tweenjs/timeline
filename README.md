@@ -7,8 +7,7 @@ tween.js code in sync in both directions. Built with [Solid](https://www.solidjs
 - **Timeline**: layers (rectangle, circle, text) with `x`, `y`, `scale`, `rotation` and `opacity` tracks.
 - **Curve tool**: draw an easing by hand, or start from any built-in tween.js easing.
 - **Timeline ⇄ code**: every edit rewrites the code; typing code updates the timeline.
-- **Menu**: File (create, open, save, share link), Edit (scale time, restack layers), Media, Format (format and
-  check code, migrate to and from es6-tween and Kute.js), Templates (nine finished scenes: five that look 3D, three of product motion, one in real 3D with three.js), Help.
+- **Menu**: File (create, open, save, share link), Edit (scale time, restack layers), Media, Format (format and check code), Help.
 
 How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. Docsify is served from this project (`bun run sync-helper` copies it from `node_modules`), and the pictures are made by `bun run docs:shots`.
 
@@ -39,12 +38,9 @@ src/model/     the document and everything computed from it; no DOM, no Solid
   easingCurve.js   curve easings (cubicBezier, curveEasing), which the editor runs; generated code imports them from @tweenjs/tween.js
   curveTools.ts    tracing easings into curves, SVG path data, sampling tracks
   compiler.ts      generateCode(doc) and parseCode(code)
-  migrate.ts       es6-tween and Kute.js, both directions
-  bake.ts          any motion, as a function of time, into keyframes and easings
-  templates.ts     the pre-ready scenes that look 3D, the list of all nine, and the demo
-  motion.ts        the three product-motion scenes, keyframed by hand
+  demo.ts          the starting timeline
   share.ts         share links: the code in base64, in the URL fragment
-src/scene3d/   the three.js black hole layer, loaded on demand
+src/scene3d/   three.js layers, loaded on demand
 src/player.ts  playback: a tween.js Timeline, the playhead and the frame loop
 src/state.tsx  the Solid store, undo, and every action
 src/components/
@@ -80,73 +76,12 @@ playhead. The reason: when several tweens animate the same property one after an
 pair. `parseCode()` does not parse JavaScript: it runs the code with recording stand-ins for `Tween` and
 `Timeline`, and builds the document from what the code animates. So loops, variables, labels and nested
 timelines all work, and code the editor cannot show (`repeat`, `yoyo`, `chain()`, overlapping tweens of one
-property) is refused with a message. The migrations work the same way, with stand-ins for the other libraries.
+property) is refused with a message.
 
 **Code typed, opened or imported is executed in the page.** Only open code you trust. A shared link is the page's address
 with the code in base64 as its fragment (`https://example.org/#aW1wb3J0…`, URL-safe alphabet, readable with
 `atob()`, never sent to a server). Since that code would be run, opening a link shows the code and asks first.
 Links from before this (`#t=…`, the document as deflated JSON) still open, as data validated field by field.
-
-### Templates
-
-Five of the pre-ready scenes look 3D while the document stays flat: a layer has a position, a scale, a rotation
-and an opacity. Each scene is written as 3D motion in `templates.ts`, projected, and baked into ordinary
-keyframes by `bake.ts`, which matches each stretch of motion against the built-in easings (a quarter turn of a
-circle is exactly `Sinusoidal.In` or `.Out`), traces it with a curve when none fits, and splits it when neither
-does. Something that passes behind something else is a pair of layers, above and below, that swap at the
-crossing. Curve lookup tables are cached so an edit does not rebuild them.
-
-Three more are product motion (`motion.ts`): Sign-in flow, Launch film and Dashboard, 15 to 17 seconds and 125 to
-175 layers each. They are not baked: a small `Scene` builder adds rectangles, circles and texts from back to
-front, and helpers (`to`, `show`, `pop`, `rise`, `press`, `pulse`) write keyframes in the order things happen,
-and throw when a move is written before an earlier one ends. Typing is a cover of the background colour sliding
-off a text; a bar grows from behind a strip of the background colour; a number counts by one text replacing
-another. Two static layer fields exist for these scenes: `radius` (corners of a rectangle) and `align` (which
-side of a text is at `x`).
-
-The last, Black hole, is real 3D: a layer with the shape `three`, whose `scene` is a function in the code
-panel (source: `src/scene3d/blackhole.js`), with real `import`s of [three.js](https://threejs.org/) and its
-addons at the top of the code. A scene is `function (canvas) { return {draw(frame), dispose?()} }`, or a draw
-function alone, and must use only what it imports and what it defines inside itself: `frame` has `time`,
-`duration`, `playing`, `width`, `height`, `x`, `y`, `scale`, `rotation` and `opacity`. Any `three` layer without a
-scene gets a small spinning cube (`src/scene3d/cube.js`). Importable modules are listed in `src/scene3d/run.ts`.
-A shared link with a scene of its own is run only after it is accepted, and the old data links refuse them.
-Each frame of the Black hole has four steps:
-
-1. The scene of objects is rendered to a texture with depth: a companion star with a procedural surface, a
-   ringed gas giant with a moon, a rocky planet, an instanced belt of rocks (all on Kepler ellipses), about
-   2,500 soft cloud sprites (rim dust, far clouds, jets, a stream of gas from the star), a nebula and 7,000
-   stars. Vertices behind the hole go through the gravitational lens equation, in custom shaders and
-   (through `onBeforeCompile`) in three.js's standard material alike.
-2. The hole and its disk are traced over it: a fragment shader follows a ray of light per pixel along the
-   null geodesics of a Schwarzschild black hole and marches it through a volume of gas, with Kepler speeds,
-   Doppler beaming and gravitational redshift. The depth of step 1 stops a ray at the first solid thing, so
-   planets and rocks pass correctly in front of and behind the disk.
-3. Clouds in front of the hole are drawn over the result.
-4. Bloom, tone mapping and grain, from three.js post-processing.
-
-All motion is a function of the playhead, in whole turns per loop, so scrubbing is exact and the loop is
-seamless. The layer's `rotation` and `scale` move the camera, so the timeline, the code and undo work on it
-like on any layer. three.js is loaded only when a document has such a layer. While playing, the scene lowers
-its render resolution when frames arrive late and raises it again when they do not.
-
-### Migrations
-
-Neither es6-tween nor Kute.js has the curve tool, so custom curves are exported as
-[owneasing](https://www.npmjs.com/package/owneasing) paths. This project does not bundle or depend on
-owneasing: it is only named in exported code. Note that owneasing is GPL-3.0 if you add it to your project.
-
-- **es6-tween**: one es6-tween `Timeline`; each keyframe pair is a plain `{from, to, duration, easing}` object
-  passed to `add()` with its time. Three things in es6-tween 5.5.11 shape it: `new Timeline()` starts at
-  `now()`, so `{startTime: 0}` is needed for times to count from zero; `add()` without a time continues from
-  a length that counts each time twice; and a Timeline ends at that length, which can be before its last tween
-  ends, so the export adds an empty entry as long as the animation when needed. The import reads `add()` with
-  tweens, arrays and plain objects, labels, and `to()` with its stagger modes, and warns where es6-tween does
-  not do what the code says. es6-tween is a dev dependency: `bun run test-model` plays every export, and every
-  form the import reads, in es6-tween itself and compares each object over time.
-- **Kute.js**: animates elements, and one tween writes its element's whole `transform`, so properties with
-  their own timing are exported to nested elements; positions and angles are rounded to whole numbers. The
-  export is checked against this project's Kute.js importer, not against Kute.js running in a browser.
 
 ## Licence
 

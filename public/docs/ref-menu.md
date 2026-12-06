@@ -1,6 +1,6 @@
 # Menus and actions
 
-The menu bar has six menus. Every item is an _action_: the same action can also be reached from a button or a key, which is noted where it applies.
+The menu bar has five menus. Every item is an _action_: the same action can also be reached from a button or a key, which is noted where it applies.
 
 ## How the menus behave
 
@@ -73,41 +73,15 @@ They are the same actions as the buttons of the playback bar. Pause is never gre
 ## Format
 
 <figure class="themed">
-<img class="light" src="img/menu-format.png" alt="The Format menu with the Migrations submenu and its Import submenu open" loading="lazy">
+<img class="light" src="img/menu-format.png" alt="The Format menu: Format code and Check code" loading="lazy">
 <img class="dark" src="img/menu-format-dark.png" alt="The Format menu in the dark theme" loading="lazy">
-<figcaption>Format › Migrations › Import.</figcaption>
+
 </figure>
 
-| Item                                             | What it does                                                                                                                                                                                                                                                                                                                                                |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Format code**                                  | Compiles the code in the Code panel and, if it compiles, rewrites it in the editor's own style (the same text the editor would have generated). Toast: _Code formatted._ If it does not compile, shows _Check code_ instead. Your comments and layout are replaced.                                                                                         |
-| **Check code**                                   | Compiles the code **without changing the timeline** and reports in a dialog: _No problems found._ with a summary (`3 layers, 12 keyframes, 4000ms.`), or _The code compiles, with notes:_ and each warning, or _The code does not compile_ and the error.                                                                                                   |
-| **Migrations › Import › Import from es6-tween…** | Dialog: paste es6-tween code or open a file, then **Import**. The code is run to see what it animates (**only import code you trust**). On success it replaces the timeline (one undo step), stops at 0 s, and the toast says what was found; warnings go to the Code status. If it cannot be read, the problem is shown in the dialog and nothing changes. |
-| **Migrations › Import › Import from Kute.js…**   | The same, for Kute.js code.                                                                                                                                                                                                                                                                                                                                 |
-| **Migrations › Export › Export to es6-tween…**   | Dialog showing the timeline as es6-tween code, with **Copy** and **Download timeline.es6-tween.js**.                                                                                                                                                                                                                                                        |
-| **Migrations › Export › Export to Kute.js…**     | The same, as Kute.js code (`timeline.kute.js`).                                                                                                                                                                                                                                                                                                             |
-
-<figure class="themed">
-<img class="light" src="img/migrate-import.png" alt="The Import from es6-tween dialog" loading="lazy">
-<img class="dark" src="img/migrate-import-dark.png" alt="The Import dialog in the dark theme" loading="lazy">
-</figure>
-
-More about what maps and what is lost: [Moving to and from other libraries](guide-migrate).
-
-## Templates
-
-<figure class="themed">
-<img class="light" src="img/menu-templates.png" alt="The Templates menu with Pre-ready open, listing nine templates with a line of description each" loading="lazy">
-<img class="dark" src="img/menu-templates-dark.png" alt="The Templates menu in the dark theme" loading="lazy">
-</figure>
-
-| Item                       | What it does                                                                                                                                                                                                          |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pre-ready ▸**            | Nine ready-made timelines, each with a one-line description: Dot globe, Double helix, Planet and moons, Card carousel, Warp tunnel, Sign-in flow, Launch film, Dashboard, Black hole. See [Templates](ref-templates). |
-| **Import templates pack…** | Disabled (hint: _Soon_).                                                                                                                                                                                              |
-| **Demo**                   | The starting timeline (the same as the **Reset demo** button in the header).                                                                                                                                          |
-
-Choosing a template or the demo replaces the timeline as **one undo step**, puts the playhead at 0 s, and plays **only if you had pressed Play before** (see [the autoplay rule](ref-timeline?id=when-it-plays-by-itself)). Undo brings your timeline back. The toast says `<name>: Space plays, Undo brings back your timeline.` (or `Space pauses…` if it is playing).
+| Item            | What it does                                                                                                                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Format code** | Compiles the code in the Code panel and, if it compiles, rewrites it in the editor's own style (the same text the editor would have generated). Toast: _Code formatted._ If it does not compile, shows _Check code_ instead. Your comments and layout are replaced. |
+| **Check code**  | Compiles the code **without changing the timeline** and reports in a dialog: _No problems found._ with a summary (`3 layers, 12 keyframes, 4000ms.`), or _The code compiles, with notes:_ and each warning, or _The code does not compile_ and the error.           |
 
 ## Help
 

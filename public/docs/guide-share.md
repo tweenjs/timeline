@@ -106,7 +106,7 @@ Links made before the editor shared code looked like `…/#t=z…`: the timeline
 
 ## Size
 
-A link holds all of the code, so a big timeline makes a long link. The templates are the extreme: Sign-in flow, Launch film and Dashboard are 65 KB, 92 KB and 117 KB of code, so their links are 87,000 to 156,000 characters long. Many chat apps and some browsers cut links that long, and the editor refuses links over 2 MB of code. For big timelines use **File › Save** and send the `.js` file instead; the receiver opens it with **File › Open**, which also stops playback at 0 s.
+A link holds all of the code, so a big timeline makes a long link. Large timelines are the extreme: 65 KB, 92 KB and 117 KB of code makes links 87,000 to 156,000 characters long. Many chat apps and some browsers cut links that long, and the editor refuses links over 2 MB of code. For big timelines use **File › Save** and send the `.js` file instead; the receiver opens it with **File › Open**, which also stops playback at 0 s.
 
 ## See also
 

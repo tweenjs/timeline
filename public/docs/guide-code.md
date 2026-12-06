@@ -157,4 +157,3 @@ The tweens move the plain objects in `layers`; what you draw from them is up to 
 
 - [Code format](ref-code): every field and every rule, exactly.
 - [Sharing links](guide-share): the code _is_ the link.
-- [Moving to and from other libraries](guide-migrate): the same idea for es6-tween and Kute.js.

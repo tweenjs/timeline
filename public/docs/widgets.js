@@ -532,9 +532,9 @@
 	// <div data-editor="timeline" data-width="1200" data-height="360" data-title="…" …></div>
 	// Attributes: data-editor (the part to show: window, stage, properties, timeline, transport, code, menu),
 	// data-width/data-height (the size it is laid out at, in px: it is scaled down to fit the page),
-	// data-template, data-select, data-prop, data-key, data-seek, data-play, data-menu, data-sub, data-do
+	// data-select, data-prop, data-key, data-seek, data-play, data-menu, data-sub, data-do
 	// (see src/embed.ts), and data-code (code of a timeline to open as a shared link, which asks first).
-	var PARAMS = ['template', 'select', 'prop', 'key', 'seek', 'play', 'menu', 'sub', 'do']
+	var PARAMS = ['select', 'prop', 'key', 'seek', 'play', 'menu', 'sub', 'do']
 	function editorDemo(root) {
 		var view = root.dataset.editor
 		var W = +root.dataset.width || 1200

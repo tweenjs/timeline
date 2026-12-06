@@ -224,7 +224,7 @@ The [`owneasing`](https://www.npmjs.com/package/owneasing) package describes an 
 - Paths with the commands `M`, `L`, `H`, `V`, `C`, `S`, `Q` and `T`, absolute or relative, are read (lines and quadratics become cubic béziers). `Z` is ignored. Any other command, such as the arc `A`, is refused with `Easing paths with "A" commands are not supported.`; text that is not numbers gives `This easing path could not be read.`, and a path without segments `This easing path has no segments.`.
 - The ends are pinned to (0, 0) and (1, 1) after reading, so a path that does not start at the bottom left and end at the top right is moved there.
 
-This is how custom curves travel to [es6-tween and Kute.js](guide-migrate), which have no curve tool of their own. The project does not bundle or depend on `owneasing`; it is only named in exported code.
+The project does not bundle or depend on `owneasing`; it is only named in exported code.
 
 ## See also
 
