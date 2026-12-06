@@ -62,7 +62,7 @@ New to the screen? [The window and panels](ref-window) names every part of it.
 
 ## Run it yourself
 
-The editor is a static web app built with Solid and Vite. From its folder:
+The editor is a static web app with no build step: plain ES modules, loaded directly. From its folder:
 
 ```sh
 bun install

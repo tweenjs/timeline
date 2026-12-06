@@ -83,7 +83,7 @@ The frame loop uses the time stamp of `requestAnimationFrame`, so the animation 
 
 Playback does as little per frame as it can:
 
-- **The playhead is not reactive state.** The Player advances it and calls listeners. No Solid computation re-runs while playing; the views write to the DOM themselves.
+- **The playhead is not reactive state.** The Player advances it and calls listeners. No framework computation re-runs while playing; the views write to the DOM themselves.
 - **Only `transform` and `opacity`.** Each layer gets one `transform` and one `opacity` write per frame (skipped when unchanged), and so does the playhead. Those are composited by the browser: nothing is laid out or painted again. Moving parts have `will-change`, and panels are isolated with `contain`.
 - **Text and fields are slower.** The time readout and the value fields update at most 30 times a second while playing.
 - **Only visible code is coloured.** Syntax highlighting (Lezer's JavaScript grammar, loaded on demand) tokenizes the whole text once, but only the lines in view, and a screenful around them, are given colours: a document of 100 KB of code does not cost a frame.
