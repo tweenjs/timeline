@@ -8,7 +8,7 @@ A layer does not have to be a rectangle, a circle or a text. A layer with the sh
 
 There are two ways to get one:
 
-- **Change a layer's shape.** Select a layer, and in the Properties panel set **Shape** to `three`. The layer gets a small spinning cube, and its code appears in the code panel ([`scene3d/cube.js`](ref-scene) is its source).
+- **Change a layer's shape.** Select a layer, and in the Properties panel set **Shape** to `three`. The layer gets a small spinning cube, and its code appears in the code panel (see [the scene contract](ref-scene) for its source).
 - **Use the built-in black hole scene.** A layer with the old `blackhole` shape opens with a simulation of light bent around a black hole, with planets, a star and a belt of rocks.
 
 <figure><img src="img/template-black-hole.png" alt="Example black hole scene on the stage: a glowing accretion disk around a black disc, with a ringed planet." loading="lazy"><figcaption>Example black hole scene: one layer, drawn by about 1,300 lines of three.js code.</figcaption></figure>
