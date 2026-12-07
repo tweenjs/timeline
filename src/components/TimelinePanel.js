@@ -14,6 +14,7 @@ import {
 	removeLayer,
 	round,
 	select,
+	setZoom,
 	subscribe,
 	sync,
 	toggleKeyframe,
@@ -40,6 +41,31 @@ function laneTime(event, ruler) {
 }
 
 const snapOf = time => Math.round(time / 10) * 10
+
+/** The zoom of the timeline, in pixels per millisecond: what the Zoom slider allows. */
+const ZOOM = {min: 0.05, max: 1}
+
+/**
+ * A finger has no double-click everywhere (iOS has none): two taps on the same
+ * spot of a lane, soon after one another, add a keyframe as a double-click does.
+ */
+let lastTap = {time: 0, x: 0, y: 0, lane: /** @type {EventTarget | null} */ (null)}
+/** When a tap last added a keyframe: a browser that also sends a double-click for it is not heard twice. */
+let tapAdded = 0
+
+/** @param {PointerEvent} event @param {number} layer @param {Prop} prop */
+function tapLane(event, layer, prop) {
+	if (event.pointerType === 'mouse' || event.target !== event.currentTarget) return
+	const lane = /** @type {HTMLElement} */ (event.currentTarget)
+	const double =
+		lastTap.lane === lane &&
+		event.timeStamp - lastTap.time < 400 &&
+		Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 24
+	lastTap = {time: double ? 0 : event.timeStamp, x: event.clientX, y: event.clientY, lane}
+	if (!double) return
+	tapAdded = event.timeStamp
+	addKeyframe(layer, prop, laneTime(event, lane))
+}
 
 /** @param {PointerEvent} event @param {number} layer @param {Prop} prop @param {number} index */
 function grabKeyframe(event, layer, prop, index) {
@@ -73,6 +99,7 @@ function propRow(layer, index, prop) {
 				<span>${prop}</span>
 				<input
 					type="number"
+					inputmode="decimal"
 					step=${STEPS[prop]}
 					aria-label=${`${layer.name} ${prop}`}
 					?disabled=${ui.playing}
@@ -96,8 +123,10 @@ function propRow(layer, index, prop) {
 				class="lane"
 				title="Double-click to add a keyframe"
 				.ondblclick=${event => {
-					if (event.target === event.currentTarget) addKeyframe(index, prop, laneTime(event, event.currentTarget))
+					if (event.target !== event.currentTarget || event.timeStamp - tapAdded < 600) return
+					addKeyframe(index, prop, laneTime(event, event.currentTarget))
 				}}
+				.onpointerup=${event => tapLane(event, index, prop)}
 			>
 				${track.map((keyframe, i) =>
 					track[i + 1]
@@ -350,6 +379,75 @@ button {
 :host([data-playing]) .row.prop .lane {
 	cursor: not-allowed;
 }
+/* A finger is wider than a keyframe: it is hit from further away. */
+@media (pointer: coarse) {
+	.keyframe::before {
+		content: '';
+		position: absolute;
+		inset: -12px;
+		border-radius: 50%;
+	}
+}
+/*
+ * A tablet and a phone (form.js): rows as high as a finger (--row), and what
+ * is pressed in them as large. Two fingers zoom; two taps on a lane add a keyframe.
+ */
+:host([data-form]) .row.ruler {
+	height: var(--space-7);
+}
+/* The names keep to their width, however long a name is. */
+:host([data-form]) .row .label {
+	min-width: 0;
+	overflow: hidden;
+}
+:host([data-form]) .row.prop .label span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+:host([data-form]) .tick {
+	padding-top: 13px;
+}
+:host([data-form]) .keyframe {
+	top: calc(50% - 7px);
+	width: 14px;
+	height: 14px;
+	margin-left: -7px;
+	border-radius: 2px;
+}
+:host([data-form]) .mark {
+	top: calc(50% - 3.5px);
+	width: 7px;
+	height: 7px;
+	margin-left: -3.5px;
+}
+:host([data-form]) :is(.icon, .key-toggle) {
+	width: var(--space-6);
+	height: var(--space-6);
+	font-size: 15px;
+}
+:host([data-form]) .row.ruler button {
+	height: var(--space-6);
+}
+:host([data-form]) .row.prop input {
+	height: var(--space-6);
+	font-size: var(--font-size-2);
+}
+:host([data-form^='phone']) .row.prop .label {
+	padding-left: var(--space-3);
+	gap: var(--space-1);
+}
+:host([data-form^='phone']) .row.prop input {
+	width: 64px;
+}
+:host([data-form^='phone']) .row.ruler .label {
+	padding: 0 var(--space-1);
+}
+:host([data-form^='phone']) .row.ruler button {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 0 var(--space-1);
+}
 `
 
 export class TimelineTimeline extends Base {
@@ -395,7 +493,64 @@ export class TimelineTimeline extends Base {
 			labelWidth = /** @type {HTMLElement | null} */ (root.querySelector('.row .label'))?.offsetWidth ?? labelWidth
 		})
 		this.resizeObserver.observe(this)
+		this.addEventListener('touchstart', this.onTouch, {passive: false})
+		this.addEventListener('touchmove', this.onTouch, {passive: false})
+		this.addEventListener('touchend', this.onTouchEnd)
+		this.addEventListener('touchcancel', this.onTouchEnd)
+		this.addEventListener('wheel', this.onWheel, {passive: false})
 		queueMicrotask(() => this.syncRows())
+	}
+
+	/**
+	 * Zooms to a scale, keeping the time under a point of the window where it is:
+	 * the timeline grows and shrinks around the fingers, or the pointer.
+	 * @param {number} zoom @param {number} clientX
+	 */
+	zoomAt(zoom, clientX) {
+		const next = clamp(zoom, ZOOM.min, ZOOM.max)
+		if (next === ui.zoom) return
+		// Where the lanes begin, in the window: after the names, which do not scroll.
+		const origin = this.getBoundingClientRect().left + labelWidth + this.lanePad()
+		const time = (clientX - origin + this.scrollLeft) / ui.zoom
+		setZoom(next)
+		this.scrollLeft = Math.max(0, time * next - (clientX - origin))
+	}
+
+	/** The space before 0s (--pad). */
+	lanePad() {
+		return parseFloat(getComputedStyle(this).getPropertyValue('--pad')) || 0
+	}
+
+	/** Two fingers on the timeline: how far apart they were, and the zoom then. @type {{span: number, zoom: number} | null} */
+	pinch = null
+
+	/** @param {TouchEvent} event */
+	onTouch = event => {
+		if (event.touches.length !== 2) {
+			this.pinch = null
+			return
+		}
+		const [a, b] = event.touches
+		const span = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY)
+		// Two fingers zoom the timeline, not the page.
+		if (event.cancelable) event.preventDefault()
+		if (!this.pinch) {
+			this.pinch = {span: Math.max(span, 1), zoom: ui.zoom}
+			return
+		}
+		this.zoomAt((this.pinch.zoom * span) / this.pinch.span, (a.clientX + b.clientX) / 2)
+	}
+
+	/** @param {TouchEvent} event */
+	onTouchEnd = event => {
+		if (event.touches.length < 2) this.pinch = null
+	}
+
+	/** A pinch on a trackpad arrives as a wheel with Ctrl held, as does Ctrl and the wheel itself. @param {WheelEvent} event */
+	onWheel = event => {
+		if (!event.ctrlKey && !event.metaKey) return
+		event.preventDefault()
+		this.zoomAt(ui.zoom * Math.exp(-event.deltaY / 200), event.clientX)
 	}
 
 	disconnectedCallback() {
@@ -403,6 +558,11 @@ export class TimelineTimeline extends Base {
 		this.unframe?.()
 		this.unslow?.()
 		this.resizeObserver?.disconnect()
+		this.removeEventListener('touchstart', this.onTouch)
+		this.removeEventListener('touchmove', this.onTouch)
+		this.removeEventListener('touchend', this.onTouchEnd)
+		this.removeEventListener('touchcancel', this.onTouchEnd)
+		this.removeEventListener('wheel', this.onWheel)
 	}
 
 	update() {
@@ -440,6 +600,8 @@ export class TimelineTimeline extends Base {
 					min-height: 0;
 					overflow: auto;
 					overscroll-behavior: contain;
+					/* One finger scrolls; two zoom the timeline (onTouch), and never the page. */
+					touch-action: pan-x pan-y;
 					font-size: var(--font-size-1);
 					line-height: var(--line-height-1);
 					letter-spacing: var(--letter-spacing-1);
