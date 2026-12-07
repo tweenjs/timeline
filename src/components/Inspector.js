@@ -53,7 +53,6 @@ function layerFields(props) {
 				<label>Shape</label>
 				<select
 					data-layer-field="shape"
-					.value=${layer.shape}
 					.onchange=${event =>
 						editLayer(l => {
 							l.shape = event.currentTarget.value
@@ -62,7 +61,7 @@ function layerFields(props) {
 							else delete l.scene
 						})}
 				>
-					${SHAPES.map(shape => html`<option value=${shape}>${shape}</option>`)}
+					${SHAPES.map(shape => html`<option value=${shape} .selected=${shape === layer.shape}>${shape}</option>`)}
 				</select>
 				<label>Color</label>
 				<input
@@ -235,7 +234,7 @@ function keyframeFields() {
 					}}
 				/>
 				<label>Easing</label>
-				<select class="wide" id="easing" disabled=${isLast} .onchange=${event => setEasing(event.currentTarget.value)}>
+				<select class="wide" id="easing" ?disabled=${isLast} .onchange=${event => setEasing(event.currentTarget.value)}>
 					<option value="curve" .selected=${custom}>Custom curve</option>
 					${Object.entries(families).map(
 						([family, names]) => html`
@@ -273,40 +272,40 @@ function keyframeFields() {
 }
 
 const inspectorCss = `
-#inspector > .tabs {
+.tabs {
 	position: sticky;
 	top: 0;
 	z-index: 2;
 	background: var(--color-panel-solid);
 }
-#inspector > section,
-#inspector > .hint,
-#inspector > fieldset > section {
+section,
+.hint,
+fieldset > section {
 	margin: var(--space-3);
 }
-#inspector section + section {
+section + section {
 	padding-top: var(--space-3);
 	border-top: 1px solid var(--gray-a5);
 }
-#inspector h3 {
+h3 {
 	margin: 0 0 var(--space-2);
 	font-size: var(--font-size-2);
 	font-weight: var(--font-weight-bold);
 }
-#inspector input:not([type='color']),
-#inspector select {
+input:not([type='color']),
+select {
 	height: var(--space-5);
 	padding-inline: calc(var(--space-1) * 1.5);
 	font-size: var(--font-size-1);
 	letter-spacing: var(--letter-spacing-1);
 }
-#inspector select {
+select {
 	padding-right: var(--space-4);
 	background-position:
 		right 10px center,
 		right 6px center;
 }
-#inspector input[type='color'] {
+input[type='color'] {
 	width: 100%;
 	height: var(--space-5);
 }
@@ -377,7 +376,9 @@ export class TimelineInspector extends Base {
 			<header class="tabs"><span class="tab">Properties</span></header>
 			${
 				layer
-					? html` <fieldset class="lock" disabled=${ui.playing}>${layerFields({layer})} ${keyframeFields()}</fieldset> `
+					? html`
+							<fieldset class="lock" ?disabled=${ui.playing}>${layerFields({layer})} ${keyframeFields()}</fieldset>
+						`
 					: html`<p class="hint">
 							${doc.layers.length ? 'Nothing is selected. Click a layer to select it.' : 'Add a layer to start animating.'}
 						</p>`
