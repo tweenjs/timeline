@@ -133,8 +133,9 @@ html[data-form] {
 		height: 100dvh;
 	}
 	#app {
+		/* Clear of the status bar and the corners. The strip of the home indicator is thinner than its inset says. */
 		padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
-			max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+			max(var(--gap), env(safe-area-inset-bottom) - 14px) max(var(--gap), env(safe-area-inset-left));
 		/* The Code button of the toolbar is gone with the menu: the tabs show the code. */
 		&[data-code-hidden] timeline-code {
 			display: flex;
@@ -152,6 +153,17 @@ html[data-form] {
 		grid-row: 1;
 		grid-column: 1 / -1;
 	}
+}
+
+/*
+ * The installed app (src/pwa.js). On iOS its status bar lies over the page, and
+ * 100% and 100dvh are then short of the screen by the height of that bar, which
+ * leaves a strip of nothing under the window. 100vh is the whole screen there:
+ * an installed app has no address bar to come and go.
+ */
+html[data-standalone],
+html[data-standalone] body {
+	height: 100vh;
 }
 
 html[data-form='tablet'] #app {

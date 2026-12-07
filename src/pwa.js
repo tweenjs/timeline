@@ -28,6 +28,9 @@ addEventListener('appinstalled', () => {
 const standalone = () =>
 	matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true
 
+// The installed app fills the screen: the stylesheet lays the window out for it (styles.css).
+if (!embedded && standalone()) document.documentElement.dataset.standalone = ''
+
 /** Safari on iOS installs from its share sheet only: it has no prompt to show. */
 const ios = () =>
 	/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
