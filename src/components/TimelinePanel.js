@@ -75,7 +75,7 @@ function propRow(layer, index, prop) {
 					type="number"
 					step=${STEPS[prop]}
 					aria-label=${`${layer.name} ${prop}`}
-					disabled=${ui.playing}
+					?disabled=${ui.playing}
 					.onchange=${event => {
 						const value = parseFloat(event.currentTarget.value)
 						if (Number.isNaN(value)) sync()
@@ -85,7 +85,7 @@ function propRow(layer, index, prop) {
 				<button
 					class=${'key-toggle' + (track.length > 0 ? ' has' : '')}
 					data-toggle="${index}:${prop}"
-					disabled=${ui.playing}
+					?disabled=${ui.playing}
 					title="Add or remove a keyframe at the playhead"
 					.onclick=${() => toggleKeyframe(index, prop)}
 				>
@@ -104,7 +104,7 @@ function propRow(layer, index, prop) {
 						? html`<i
 								class=${'segment' + (active && ui.key === i ? ' selected' : '')}
 								style=${`left:${keyframe.t * ui.zoom}px;width:${(track[i + 1].t - keyframe.t) * ui.zoom}px`}
-							/>`
+							></i>`
 						: '',
 				)}
 				${track.map(
@@ -115,7 +115,7 @@ function propRow(layer, index, prop) {
 							title=${keyframe.t + 'ms'}
 							style=${`left:${keyframe.t * ui.zoom}px`}
 							.onpointerdown=${event => grabKeyframe(event, index, prop, i)}
-						/>
+						></i>
 					`,
 				)}
 			</div>
@@ -479,11 +479,11 @@ export class TimelineTimeline extends Base {
 						${ticks.map(
 							time => html`<div class="tick" style=${`left:${time * ui.zoom}px`}>${round(time / 1000)}s</div>`,
 						)}
-						<i id="ruler-head" />
+						<i id="ruler-head"></i>
 					</div>
 				</div>
 				${doc.layers.map((layer, index) => layerRows(layer, index))}
-				<div id="playhead" />
+				<div id="playhead"></div>
 			</div>
 		`
 	}
@@ -508,13 +508,13 @@ function layerRows(layer, index) {
 				<button class="icon" data-fold title="Show or hide properties" .onclick=${() => foldLayer(index)}>
 					${layer.closed ? '▸' : '▾'}
 				</button>
-				<i class="swatch" style=${`background:${layer.color}`} />
+				<i class="swatch" style=${`background:${layer.color}`}></i>
 				<span class="name">${layer.name}</span>
 				<button class="icon" data-remove title="Delete layer" .onclick=${() => removeLayer(index)}>✕</button>
 			</div>
 			<div class="lane">
-				<div class="bar" style=${`width:${doc.duration * ui.zoom}px;background:${layer.color}`} />
-				${marks.map(time => html`<i class="mark" style=${`left:${time * ui.zoom}px`} />`)}
+				<div class="bar" style=${`width:${doc.duration * ui.zoom}px;background:${layer.color}`}></div>
+				${marks.map(time => html`<i class="mark" style=${`left:${time * ui.zoom}px`}></i>`)}
 			</div>
 		</div>
 		${!layer.closed ? /** @type {const} */ (['x', 'y', 'scale', 'rotation', 'opacity']).map(prop => propRow(layer, index, prop)) : ''}
