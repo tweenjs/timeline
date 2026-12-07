@@ -11,6 +11,7 @@ import {
 	getDoc,
 	moveKeyframe,
 	record,
+	removeSelectedKeyframe,
 	round,
 	selectedKeyframe,
 	setCurve,
@@ -217,6 +218,7 @@ function keyframeFields() {
 					type="number"
 					min="0"
 					step=${SNAP}
+					inputmode="numeric"
 					data-key-field="t"
 					.value=${selected.t}
 					.onchange=${event => setTime(event.currentTarget)}
@@ -225,6 +227,7 @@ function keyframeFields() {
 				<input
 					type="number"
 					step=${ui.prop ? STEPS[ui.prop] : 1}
+					inputmode="decimal"
 					data-key-field="v"
 					.value=${round(selected.v)}
 					.onchange=${event => {
@@ -244,6 +247,11 @@ function keyframeFields() {
 						`,
 					)}
 				</select>
+			</div>
+			<div class="chips">
+				<button id="remove-keyframe" title="Delete this keyframe" .onclick=${() => removeSelectedKeyframe()}>
+					Delete keyframe
+				</button>
 			</div>
 			${
 				!isLast
@@ -343,6 +351,22 @@ button {
 	font-size: var(--font-size-1);
 	line-height: var(--line-height-1);
 	letter-spacing: var(--letter-spacing-1);
+}
+/* A tablet and a phone (form.js): fields and buttons as high as a finger. */
+:host([data-form]) :is(input:not([type='color']), select, button, input[type='color']) {
+	height: 36px;
+	font-size: var(--font-size-2);
+}
+:host([data-form]) button {
+	padding: 0 var(--space-3);
+	border-radius: var(--radius-2);
+}
+:host([data-form]) .fields {
+	grid-template-columns: 56px minmax(0, 1fr) 52px minmax(0, 1fr);
+}
+/* The tabs name the panel on a phone: its own heading is not repeated. */
+:host([data-form^='phone']) > .tabs {
+	display: none;
 }
 `
 
