@@ -27,7 +27,7 @@
 		"vendor:docs": "node scripts/docs-vendor.mjs",
 		"assemble": "node scripts/assemble-site.mjs",
 		"dev": "five-server . --port=5173 --no-browser",
-		"preview": "five-server . --port=4173 --no-browser",
+		"preview": "node scripts/assemble-site.mjs && five-server site --port=4173 --no-browser",
 		"typecheck": "tsc --noEmit",
 		"test": "bun run test-model && bun run test-web && bun run test-e2e",
 		"test-model": "node --test test/model.test.mjs",

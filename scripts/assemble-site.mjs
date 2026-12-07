@@ -10,7 +10,8 @@ await mkdir('site', {recursive: true})
 await cp('index.html', 'site/index.html')
 await cp('src', 'site/src', {recursive: true})
 await cp('vendor', 'site/vendor', {recursive: true})
-await cp('public', 'site/public', {recursive: true})
+// public/ is the site's root files: the docs are at docs/ (Help > Docs).
+await cp('public', 'site', {recursive: true})
 await cp('LICENSE', 'site/LICENSE')
 
 // What the import map points at: the three.js runtime and the Lezer grammars.
@@ -18,7 +19,7 @@ await mkdir('site/node_modules/three', {recursive: true})
 await cp('node_modules/three/package.json', 'site/node_modules/three/package.json')
 await cp('node_modules/three/build', 'site/node_modules/three/build', {recursive: true})
 await cp('node_modules/three/examples', 'site/node_modules/three/examples', {recursive: true})
-for (const name of ['highlight', 'javascript']) {
+for (const name of ['common', 'lr', 'highlight', 'javascript']) {
 	await mkdir(`site/node_modules/@lezer/${name}`, {recursive: true})
 	await cp(`node_modules/@lezer/${name}/package.json`, `site/node_modules/@lezer/${name}/package.json`)
 	await cp(`node_modules/@lezer/${name}/dist`, `site/node_modules/@lezer/${name}/dist`, {recursive: true})
