@@ -20,23 +20,36 @@ import {controlsCss} from '../lib/controls.css.js'
 
 const seconds = time => (time / 1000).toFixed(2) + 's'
 
-/** Drawn, not typed: the media symbols are missing from many fonts. */
+/**
+ * Drawn, not typed: the media symbols are missing from many fonts. Each glyph is
+ * a static template: the path data is never bound, as the placeholder the
+ * template engine puts in an attribute first is not valid path data.
+ */
 const ICONS = {
-	prev: 'M2 2h2v8H2z M11 2v8L5 6z',
-	play: 'M3 1.5v9l8-4.5z',
-	pause: 'M2.5 2h2.5v8H2.5z M7 2h2.5v8H7z',
-	stop: 'M2.5 2.5h7v7h-7z',
-	next: 'M8 2h2v8H2z M1 2v8l6-4z',
-	restart: 'M6 1.5a4.5 4.5 0 1 0 4.5 4.5H9A3 3 0 1 1 6 3v1.8L9 2.4 6 0z',
-}
-
-/** @param {string} d */
-function icon(d) {
-	return html`
-		<svg class="icon-glyph" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
-			<path d=${d} fill="currentColor" />
-		</svg>
-	`
+	prev: () =>
+		html`<svg class="icon-glyph" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+			<path d="M2 2h2v8H2z M11 2v8L5 6z" fill="currentColor" />
+		</svg>`,
+	play: () =>
+		html`<svg class="icon-glyph" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+			<path d="M3 1.5v9l8-4.5z" fill="currentColor" />
+		</svg>`,
+	pause: () =>
+		html`<svg class="icon-glyph" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+			<path d="M2.5 2h2.5v8H2.5z M7 2h2.5v8H7z" fill="currentColor" />
+		</svg>`,
+	stop: () =>
+		html`<svg class="icon-glyph" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+			<path d="M2.5 2.5h7v7h-7z" fill="currentColor" />
+		</svg>`,
+	next: () =>
+		html`<svg class="icon-glyph" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+			<path d="M8 2h2v8H2z M1 2v8l6-4z" fill="currentColor" />
+		</svg>`,
+	restart: () =>
+		html`<svg class="icon-glyph" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+			<path d="M6 1.5a4.5 4.5 0 1 0 4.5 4.5H9A3 3 0 1 1 6 3v1.8L9 2.4 6 0z" fill="currentColor" />
+		</svg>`,
 }
 
 const barCss = `
@@ -128,7 +141,7 @@ export class TimelineTransport extends Base {
 					Duration
 					<input
 						id="duration"
-						disabled=${ui.playing}
+						?disabled=${ui.playing}
 						type="number"
 						min="100"
 						step="100"
@@ -143,7 +156,7 @@ export class TimelineTransport extends Base {
 			</span>
 			<div class="buttons">
 				<button id="prev" title="Previous keyframe, or the start (Page Up)" .onclick=${() => actions.prev()}>
-					${icon(ICONS.prev)} Prev
+					${ICONS.prev()} Prev
 				</button>
 				<button
 					id="play"
@@ -151,19 +164,19 @@ export class TimelineTransport extends Base {
 					title="Play (Space)"
 					.onclick=${() => actions.play()}
 				>
-					${icon(ICONS.play)} Play
+					${ICONS.play()} Play
 				</button>
-				<button id="pause" disabled=${!ui.playing} title="Pause (Space)" .onclick=${() => actions.pause()}>
-					${icon(ICONS.pause)} Pause
+				<button id="pause" ?disabled=${!ui.playing} title="Pause (Space)" .onclick=${() => actions.pause()}>
+					${ICONS.pause()} Pause
 				</button>
 				<button id="stop" title="Stop: pause at the start" .onclick=${() => actions.stop()}>
-					${icon(ICONS.stop)} Stop
+					${ICONS.stop()} Stop
 				</button>
 				<button id="next" title="Next keyframe, or the end (Page Down)" .onclick=${() => actions.next()}>
-					${icon(ICONS.next)} Forward
+					${ICONS.next()} Forward
 				</button>
 				<button id="restart" title="Restart: play from the start" .onclick=${() => actions.restart()}>
-					${icon(ICONS.restart)} Restart
+					${ICONS.restart()} Restart
 				</button>
 			</div>
 			<span class="side">
@@ -220,8 +233,8 @@ export class TimelineToolbar extends Base {
 			</style>
 			<span class="side"></span>
 			<div class="buttons">
-				<button id="undo" title="Undo (Ctrl+Z)" disabled=${!ui.canUndo} .onclick=${undo}>Undo</button>
-				<button id="redo" title="Redo (Ctrl+Shift+Z)" disabled=${!ui.canRedo} .onclick=${redo}>Redo</button>
+				<button id="undo" title="Undo (Ctrl+Z)" ?disabled=${!ui.canUndo} .onclick=${undo}>Undo</button>
+				<button id="redo" title="Redo (Ctrl+Shift+Z)" ?disabled=${!ui.canRedo} .onclick=${redo}>Redo</button>
 				<button id="reset" title="Replace the timeline with the demo" .onclick=${() => actions.demo()}>
 					Reset demo
 				</button>
@@ -231,10 +244,9 @@ export class TimelineToolbar extends Base {
 					id="theme"
 					aria-label="Theme"
 					title="System follows your device."
-					.value=${ui.theme}
 					.onchange=${event => setTheme(event.currentTarget.value)}
 				>
-					${THEMES.map(theme => html`<option value=${theme}>${theme[0].toUpperCase() + theme.slice(1)}</option>`)}
+					${THEMES.map(theme => html`<option value=${theme} .selected=${theme === ui.theme}>${theme[0].toUpperCase() + theme.slice(1)}</option>`)}
 				</select>
 				<button
 					id="toggle-path"
