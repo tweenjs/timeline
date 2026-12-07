@@ -4,14 +4,19 @@
 		"module": "ESNext",
 		"moduleResolution": "bundler",
 		"lib": ["ES2023", "DOM", "DOM.Iterable"],
-		"jsx": "preserve",
-		"jsxImportSource": "@solidjs/web",
 		"strict": true,
 		"noEmit": true,
 		"skipLibCheck": true,
 		"isolatedModules": true,
+		"allowJs": true,
+		"checkJs": true,
+		// Plain JS uses JSDoc where types matter (the model); UI code stays
+		// unannotated and pragmatic rather than `any`-free at every handler.
+		// Catch bindings stay `any`, as they were under `as Error` casts.
+		"noImplicitAny": false,
+		"useUnknownInCatchVariables": false,
 		"verbatimModuleSyntax": true,
-		"types": ["vite/client", "node"]
+		"types": ["node"]
 	},
-	"include": ["src", "e2e", "vite.config.ts", "playwright.config.ts"]
+	"include": ["src", "e2e", "playwright.config.ts"]
 }

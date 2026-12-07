@@ -110,14 +110,14 @@ Playback time comes from the screen's own frame clock, so the speed is the same 
 
 While the timeline **plays**, nothing can be moved or changed.
 
-| What                                                                                                                                                          | While playing                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Properties fields (layer and keyframe)                                                                                                                        | Disabled (greyed).                                               |
-| Value fields and ◆ buttons in the timeline, the Duration field                                                                                                | Disabled.                                                        |
-| Dragging a layer on the stage, dragging a keyframe, the curve graph                                                                                           | Refused. The cursor over them is "not allowed".                  |
-| Delete key, double-click on a lane, the Edit menu's layer items, Scale…                                                                                       | Refused.                                                         |
-| Refused edits say                                                                                                                                             | _Pause to edit: nothing can be moved or changed while it plays._ |
-| Selecting layers, rows and keyframes; scrubbing; Prev/Forward; zoom; Path and Code toggles; Undo and Redo; opening, creating, templates, imports; typing code | Still work.                                                      |
+| What                                                                                                                                      | While playing                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Properties fields (layer and keyframe)                                                                                                    | Disabled (greyed).                                               |
+| Value fields and ◆ buttons in the timeline, the Duration field                                                                            | Disabled.                                                        |
+| Dragging a layer on the stage, dragging a keyframe, the curve graph                                                                       | Refused. The cursor over them is "not allowed".                  |
+| Delete key, double-click on a lane, the Edit menu's layer items, Scale…                                                                   | Refused.                                                         |
+| Refused edits say                                                                                                                         | _Pause to edit: nothing can be moved or changed while it plays._ |
+| Selecting layers, rows and keyframes; scrubbing; Prev/Forward; zoom; Path and Code toggles; Undo and Redo; opening, creating; typing code | Still work.                                                      |
 
 Pause, make the edit, play again.
 
@@ -125,15 +125,15 @@ Pause, make the edit, play again.
 
 The editor never starts playing on its own, with one exception that you control.
 
-| You do                                                                  | Result                                                                                                                                                                                                        |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Load the page, or reload it                                             | Paused at 0 s.                                                                                                                                                                                                |
-| **File › Create**, **File › Open…**, **Import…**, opening a shared link | Replaces the timeline, **stops playback and puts the playhead at 0 s**. Also forgets that you pressed Play: the next template waits for you.                                                                  |
-| Choose a **template**, **Demo**, or press **Reset demo**                | The timeline is replaced and the playhead goes to 0 s. It **plays from the start only if you had pressed Play** (or Restart, or <kbd>Space</kbd>) **and not paused since**; otherwise it stays paused at 0 s. |
-| Press **Pause**, **Stop** or <kbd>Space</kbd> while playing             | Forgets that you chose to play.                                                                                                                                                                               |
+| You do                                                      | Result                                                                                                                                                                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Load the page, or reload it                                 | Paused at 0 s.                                                                                                                                                                                                |
+| **File › Create**, **File › Open…**, opening a shared link  | Replaces the timeline, **stops playback and puts the playhead at 0 s**. Also forgets that you pressed Play.                                                                                                   |
+| Press **Reset demo**                                        | The timeline is replaced and the playhead goes to 0 s. It **plays from the start only if you had pressed Play** (or Restart, or <kbd>Space</kbd>) **and not paused since**; otherwise it stays paused at 0 s. |
+| Press **Pause**, **Stop** or <kbd>Space</kbd> while playing | Forgets that you chose to play.                                                                                                                                                                               |
 
-So: press Play once, and browsing templates plays each one; pause, and they wait at 0 s again.
+So: press Play once, and Reset demo plays from the start; pause, and it waits at 0 s again.
 
 ## Undo and Redo
 
-The header's **Undo** and **Redo** (and <kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd>) step through the last 200 edits. A drag, a template, an import or a file open is one step. Playhead moves, selection, folding, zoom and view toggles are not steps.
+The header's **Undo** and **Redo** (and <kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd>) step through the last 200 edits. A drag or a file open is one step. Playhead moves, selection, folding, zoom and view toggles are not steps.

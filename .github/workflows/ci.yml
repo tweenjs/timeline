@@ -1,7 +1,8 @@
 name: CI
 
-# Builds the editor and its docs, and publishes them to
-# https://tweenjs.github.io/timeline/ from `main`.
+# Checks the editor and its docs, assembles the static site, and publishes it to
+# https://tweenjs.github.io/timeline/ from `main`. There is no build step:
+# plain ES modules are served and tested as they are.
 #
 # Only the default GITHUB_TOKEN is used (no personal access token). That token
 # cannot switch GitHub Pages on, so once, in the repository:
@@ -21,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build
+    name: Static checks and site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,12 +34,14 @@ jobs:
         run: bun run typecheck
       - name: Model tests
         run: bun run test-model
-      - name: Build
-        run: bun run build
+      - name: Vendor the docs dependencies
+        run: bun run vendor:docs
+      - name: Assemble the site
+        run: bun run assemble
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: site
 
   e2e:
     name: End-to-end tests
@@ -48,7 +51,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: bun run build
+      - run: bun run vendor:docs
+      - run: bun run test-web
       - run: bun run test-e2e
       - name: Keep the report of a failure
         if: failure()

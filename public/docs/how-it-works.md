@@ -83,21 +83,17 @@ The frame loop uses the time stamp of `requestAnimationFrame`, so the animation 
 
 Playback does as little per frame as it can:
 
-- **The playhead is not reactive state.** The Player advances it and calls listeners. No Solid computation re-runs while playing; the views write to the DOM themselves.
+- **The playhead is not reactive state.** The Player advances it and calls listeners. No framework computation re-runs while playing; the views write to the DOM themselves.
 - **Only `transform` and `opacity`.** Each layer gets one `transform` and one `opacity` write per frame (skipped when unchanged), and so does the playhead. Those are composited by the browser: nothing is laid out or painted again. Moving parts have `will-change`, and panels are isolated with `contain`.
 - **Text and fields are slower.** The time readout and the value fields update at most 30 times a second while playing.
-- **Only visible code is coloured.** Syntax highlighting (Lezer's JavaScript grammar, loaded on demand) tokenizes the whole text once, but only the lines in view, and a screenful around them, are given colours: a template of 100 KB of code does not cost a frame.
+- **Only visible code is coloured.** Syntax highlighting (Lezer's JavaScript grammar, loaded on demand) tokenizes the whole text once, but only the lines in view, and a screenful around them, are given colours: a document of 100 KB of code does not cost a frame.
 
 ## Undo, storage and sharing
 
-- **Undo** is a stack of snapshots (the whole document as JSON, at most 200). A drag is a single step however long it takes; a template, an opened file or an import is one step too, so Undo brings back your own timeline.
+- **Undo** is a stack of snapshots (the whole document as JSON, at most 200). A drag is a single step however long it takes; an opened file is one step too, so Undo brings back your timeline.
 - **Storage.** The document is saved to `localStorage` after every edit (while dragging, once at the end). So are the panel sizes and the theme.
 - **Sharing.** A share link is the page's address plus `#` plus the code in base64. Nothing is uploaded: the fragment never reaches a server. Opening one shows the code and asks before running it, because running is how code is read. See [Sharing links](guide-share) and [Share links](ref-share).
 
 ## Three.js scenes
 
 A layer with the shape `three` is drawn by a function in your code, with real `import`s of three.js at the top of the file. Reading the code never needs three.js: the function is only _defined_, and its source is kept. When the layer is drawn, a separate chunk (`scene3d/run`, loaded on demand) supplies three.js and runs the function on a canvas that exists only while the layer does. See [Three.js scenes](guide-three).
-
-## The other libraries
-
-The es6-tween and Kute.js importers and exporters (**Format › Migrations**) use the same pieces: the same recording to read, the same layer and tween printing to write. They differ in what they print and what they recognise. See [Moving to and from other libraries](guide-migrate).

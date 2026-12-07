@@ -22,19 +22,10 @@ async function editCode(page: Page, from: string, to: string) {
 
 async function choose(page: Page, title: string, action: string) {
 	await page.locator('.menu-title', {hasText: title}).click()
-	// Templates are one level down, in the Pre-ready submenu; migrations are two levels down.
-	const path = action.startsWith('template:')
-		? ['Pre-ready']
-		: /^import-(es6-tween|kute)$/.test(action)
-			? ['Migrations', 'Import']
-			: action.startsWith('export-')
-				? ['Migrations', 'Export']
-				: []
-	for (const submenu of path) await page.locator(`.menu-items:popover-open [data-submenu="${submenu}"]`).hover()
 	await page.locator(`.menu-items:popover-open [data-action="${action}"]`).click()
 }
 
-/** Solid reports mistakes (untracked reads, writes in owned scopes) on the console in dev mode. */
+/** The editor must stay silent on the console: warnings and errors fail the run. */
 const problems = new WeakMap<Page, string[]>()
 
 test.describe('timeline editor', () => {
@@ -452,7 +443,7 @@ test.describe('timeline editor', () => {
 		await expect(page.locator('.row.layer')).toHaveCount(1)
 		await expect(page.locator('#play')).toHaveAttribute('aria-pressed', 'false')
 		await expect(page.locator('#time')).toHaveText(/^0\.00s/)
-		await choose(page, 'Templates', 'template:Dot globe')
+		await page.locator('#reset').click()
 		await expect(page.locator('#play')).toHaveAttribute('aria-pressed', 'false')
 	})
 
@@ -541,6 +532,17 @@ test.describe('timeline editor', () => {
 		await page.locator('#stop').click()
 		await expect(page.locator('#pause')).toBeDisabled()
 		await expect(time).toHaveText('0.00s / 4.00s')
+	})
+
+	test('properties: the fields show the selected layer', async ({page}) => {
+		await page.locator('.row.layer', {hasText: 'Ball'}).click()
+		await expect(page.locator('[data-layer-field="name"]')).toHaveValue('Ball')
+		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('circle')
+		await page.locator('.row.layer', {hasText: 'Card'}).click()
+		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('rect')
+		await page.locator('.row.layer', {hasText: 'Title'}).click()
+		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('text')
+		await expect(page.locator('[data-layer-field="align"]')).toHaveValue('center')
 	})
 
 	test('stage: a click outside every layer selects nothing', async ({page}) => {
@@ -649,203 +651,21 @@ test.describe('timeline editor', () => {
 		expect([await width('#inspector'), await width('#code-panel'), await height('#timeline')]).toEqual([290, 430, 300])
 	})
 
-	test('Templates menu: every template opens, plays and compiles', async ({page}) => {
-		// Nine templates, each opened, played and checked.
-		test.setTimeout(120_000)
-		const items = page.locator('[data-action^="template:"]')
-		await page.locator('.menu-title', {hasText: 'Templates'}).click()
-
-		// The menu has three entries: the ready-made templates, packs of them, and the demo.
-		await expect(page.locator('.menu-items:popover-open > *')).toHaveText([
-			/Pre-ready/,
-			/Import templates pack/,
-			/Demo/,
-		])
-		await expect(items.first()).toBeHidden()
-		await page.locator('[data-submenu="Pre-ready"]').click()
-		await expect(items).toHaveText([
-			/Dot globe/,
-			/Double helix/,
-			/Planet and moons/,
-			/Card carousel/,
-			/Warp tunnel/,
-			/Sign-in flow/,
-			/Launch film/,
-			/Dashboard/,
-			/Black hole/,
-		])
-		// Each one says what it is.
-		await expect(items.first()).toContainText('A sphere of dots on a tilted axis')
-
-		// Importing a pack of templates is not available yet.
-		await expect(page.locator('[data-action="import-pack"]')).toBeDisabled()
-		await expect(page.locator('[data-action="import-pack"]')).toContainText('Import templates pack')
-		const actions = await items.evaluateAll(all => all.map(element => (element as HTMLElement).dataset.action!))
-		await page.keyboard.press('Escape')
-
-		for (const action of actions) {
-			await choose(page, 'Templates', action)
-			// Nothing was played yet: a template is at 0s and paused.
-			await expect(page.locator('#play')).toHaveAttribute('aria-pressed', 'false')
-			await expect(page.locator('#time')).toHaveText(/^0\.00s/)
-			await expect(page.locator('#code-status')).toHaveText('In sync')
-			// The flat scenes are made of dozens of layers; the three.js one is a single layer and two captions.
-			expect(await page.locator('.row.layer').count()).toBeGreaterThan(action.endsWith('Black hole') ? 2 : 10)
-
-			// What the template generates reads back as the same timeline.
-			await choose(page, 'Format', 'check')
-			await expect(page.locator('#dialog')).toContainText('No problems found.')
-			await page.locator('#dialog button').click()
-		}
-
-		// After the user plays, the next template plays by itself, from the start. Pausing ends that.
-		await page.locator('#play').click()
-		await choose(page, 'Templates', 'template:Dot globe')
-		await expect(page.locator('#play')).toHaveAttribute('aria-pressed', 'true')
-		await page.locator('#pause').click()
-		await choose(page, 'Templates', 'template:Warp tunnel')
-		await expect(page.locator('#play')).toHaveAttribute('aria-pressed', 'false')
-		await expect(page.locator('#time')).toHaveText(/^0\.00s/)
-
-		// The product scenes are over a hundred layers, with round corners and texts that start at a point.
-		await choose(page, 'Templates', 'template:Sign-in flow')
-		expect(await page.locator('.row.layer').count()).toBeGreaterThan(120)
-		await page.locator('.row.layer', {hasText: 'Button shadow'}).first().click()
-		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('rect')
-		await expect(page.locator('[data-layer-field="radius"]')).toHaveValue('29')
-		await expect(page.locator('.shape-layer.selected')).toHaveCSS('border-radius', '29px')
-		await page.locator('.row.layer', {hasText: 'Email label'}).first().click()
-		await expect(page.locator('[data-layer-field="align"]')).toHaveValue('left')
-		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('text')
-		await expect(page.locator('.shape-layer.selected')).toHaveCSS('transform', /^matrix/)
-		await page.locator('#undo').click()
-
-		// The last one is a three.js scene: its canvas has a picture on it, not a blank.
-		await choose(page, 'Templates', 'template:Black hole')
-		await choose(page, 'Media', 'pause')
-		const scene = page.locator('canvas.scene3d')
-		await expect(scene).toBeVisible()
-		await expect(async () => expect((await scene.screenshot()).length).toBeGreaterThan(12_000)).toPass()
-		await page.locator('.row.layer', {hasText: 'Black hole'}).first().click()
-		await expect(page.locator('#inspector')).toContainText('drawn with three.js')
-
-		// The scene is in the code panel, as the three.js code that draws it. Editing it there redraws it.
-		const box = page.locator('#code')
-		await expect(box).toHaveValue(/^import \* as THREE from 'three'$/m)
-		await expect(box).toHaveValue(/^function blackHoleScene\(canvas\) \{$/m)
-		await expect(box).toHaveValue(/new THREE\.Mesh\(/)
-		await expect(box).toHaveValue(/^\tscene: blackHoleScene,$/m)
-		await editCode(page, 'const starCount = 7000', 'const starCount = 500')
-		await expect(page.locator('#code-status')).toHaveText('In sync')
-		await expect(scene).toBeVisible()
-		await expect(page.locator('.shape-layer[data-error]')).toHaveCount(0)
-		await expect(async () => expect((await scene.screenshot()).length).toBeGreaterThan(12_000)).toPass()
-		await page.locator('#undo').click()
-
-		// Any layer can be a three.js scene: it starts as a cube, with its code beside it.
-		await choose(page, 'Templates', 'demo')
+	test('three.js layers: any layer can be a scene starting as a cube', async ({page}) => {
 		await choose(page, 'Media', 'pause')
 		await page.locator('.row.layer', {hasText: 'Card'}).click()
 		await page.locator('[data-layer-field="shape"]').selectOption('three')
-		await expect(box).toHaveValue(/^function cubeScene\(canvas\) \{$/m)
-		await expect(box).toHaveValue(/^\tscene: cubeScene,$/m)
+		await expect(code(page)).toHaveValue(/^function cubeScene\(canvas\) \{$/m)
+		await expect(code(page)).toHaveValue(/^\tscene: cubeScene,$/m)
 		await expect(page.locator('#code-status')).toHaveText('In sync')
 		await expect(page.locator('canvas.scene3d')).toBeVisible()
 		await expect(page.locator('.shape-layer[data-error]')).toHaveCount(0)
+
+		// One undo step turns the scene back into a rect.
 		await page.locator('#undo').click()
-		await page.locator('#undo').click()
-
-		// A template is one undo step away from the timeline it replaced.
-		await choose(page, 'Media', 'stop')
-		// Undo walks back through every template to the timeline that was there at the start.
-		while (await page.locator('#undo').isEnabled()) await page.locator('#undo').click()
-		await expect(page.locator('.row.layer .name')).toHaveText(['Title', 'Ball', 'Card'])
-	})
-
-	test('Format menu: migrates to es6-tween and back', async ({page}) => {
-		// Migrations is a submenu, with Import and Export inside it.
-		await page.locator('.menu-title', {hasText: 'Format'}).click()
-		await expect(page.locator('.menu-items:popover-open > :not(hr)')).toHaveText([
-			/Format code/,
-			/Check code/,
-			/Migrations/,
-		])
-		await page.locator('[data-submenu="Migrations"]').hover()
-		await expect(page.locator('[data-submenu="Migrations"] + .menu-items > *')).toHaveText([/Import/, /Export/])
-		await expect(page.locator('[data-action="import-kute"]')).toBeHidden()
-		await page.locator('[data-submenu="Import"]').hover()
-		await expect(page.locator('[data-submenu="Import"] + .menu-items > *')).toHaveText([
-			'Import from es6-tween…',
-			'Import from Kute.js…',
-		])
-		await page.locator('[data-submenu="Export"]').hover()
-		await expect(page.locator('[data-action="import-kute"]')).toBeHidden()
-		await expect(page.locator('[data-submenu="Export"] + .menu-items > *')).toHaveText([
-			'Export to es6-tween…',
-			'Export to Kute.js…',
-		])
-		await page.keyboard.press('Escape')
-
-		const original = await code(page).inputValue()
-
-		await choose(page, 'Format', 'export-es6-tween')
-		const exported = await page.locator('#migrated').inputValue()
-		expect(exported).toContain("from 'es6-tween'")
-		expect(exported).toContain("import OwnEasing from 'owneasing'")
-		// The Bounce curve of Ball y, as an owneasing path.
-		expect(exported).toMatch(/\.add\(\{from: ball, to: \{y: 230\}, duration: 1600, easing: OwnEasing\('M0,100 C/)
-
-		const downloading = page.waitForEvent('download')
-		await page.locator('#dialog [data-download]').click()
-		expect((await downloading).suggestedFilename()).toBe('timeline.es6-tween.js')
-		await page.locator('#dialog button', {hasText: 'Close'}).click()
-
-		await choose(page, 'File', 'create')
-		await expect(page.locator('.row.layer')).toHaveCount(0)
-
-		// Broken code is reported in the dialog, which stays open.
-		await choose(page, 'Format', 'import-es6-tween')
-		await page.locator('#import-code').fill('new Tween(')
-		await page.locator('#dialog [data-import]').click()
-		await expect(page.locator('#dialog pre.error')).toBeVisible()
-
-		await page.locator('#import-code').fill(exported)
-		await page.locator('#dialog [data-import]').click()
-		await expect(page.locator('#dialog')).toBeHidden()
-		await expect(page.locator('.row.layer .name')).toHaveText(['Title', 'Ball', 'Card'])
-		await expect(code(page)).toHaveValue(original)
-	})
-
-	test('Format menu: migrates to Kute.js and back', async ({page}) => {
-		await choose(page, 'Format', 'export-kute')
-		const exported = await page.locator('#migrated').inputValue()
-		expect(exported).toContain("import KUTE from 'kute.js'")
-		expect(exported).toContain('<div id="ball"')
-		expect(exported).toContain("easing: 'easingCubicInOut'")
-		await page.locator('#dialog button', {hasText: 'Close'}).click()
-
-		await choose(page, 'Format', 'import-kute')
-		await page.locator('#import-code').fill(`
-			KUTE.fromTo('#box', {translateX: 0}, {translateX: 200}, {duration: 1000, easing: 'easingQuadraticOut'}).start()
-			KUTE.to('#box', {rotate: 90}, {duration: 500, delay: 1000}).start()
-		`)
-		await page.locator('#dialog [data-import]').click()
-		await expect(page.locator('.row.layer .name')).toHaveText(['box'])
-		await expect(keyframes(page, 0, 'x')).toHaveCount(2)
-		await expect(code(page)).toHaveValue(
-			/new Tween\(box\)\.to\(\{x: 200\}, 1000\)\.easing\(Easing\.Quadratic\.Out\), 0\)/,
-		)
-		await expect(code(page)).toHaveValue(/new Tween\(box\)\.to\(\{rotation: 90\}, 500\), 1000\)/)
-
-		// The whole demo survives the trip (positions are whole numbers already).
-		await page.locator('#undo').click()
-		const original = await code(page).inputValue()
-		await choose(page, 'Format', 'import-kute')
-		await page.locator('#import-code').fill(exported)
-		await page.locator('#dialog [data-import]').click()
-		await expect(page.locator('.row.layer .name')).toHaveText(['title', 'ball', 'card'])
-		const lines = (text: string) => text.split('\n').filter(line => line.includes('.add('))
-		expect(lines(await code(page).inputValue())).toEqual(lines(original))
+		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('rect')
+		await expect(page.locator('canvas.scene3d')).toHaveCount(0)
+		await expect(page.locator('#undo')).toBeDisabled()
 	})
 
 	test('playback draws a new frame on every display frame', async ({page}) => {
@@ -853,7 +673,9 @@ test.describe('timeline editor', () => {
 
 		// Ball x moves linearly for the first 2.4s: its transform must change on every frame.
 		const {frames, changes, layouts} = await page.evaluate(async () => {
-			const ball = document.querySelector<HTMLElement>('.shape-layer[data-layer="1"]')!
+			const ball = document
+				.querySelector('timeline-stage')!
+				.shadowRoot!.querySelector<HTMLElement>('.shape-layer[data-layer="1"]')!
 			let frames = 0
 			let changes = 0
 			let last = ball.style.transform

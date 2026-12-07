@@ -119,7 +119,7 @@ Reading the code gives three more messages:
 
 ## The cube: the default scene
 
-This is `src/scene3d/cube.js`, the scene a layer gets when its shape is set to `three`:
+This is the default scene, the scene a layer gets when its shape is set to `three` (its source is inlined in `src/model/scenes.js`):
 
 ```js
 import * as THREE from 'three'
@@ -211,9 +211,9 @@ The ball turns by `frame.rotation`, and the timeline turns it: the one tween giv
 
 ## The Black hole
 
-The Black hole template is a `three` layer whose scene is `src/scene3d/blackhole.js`: about 46,000 characters of code, a single function `blackHoleScene(canvas)` with all its helpers, shaders and classes inside it, and these imports (visible in the code panel):
+The built-in black hole scene is a `three` layer whose scene is inlined in `src/model/scenes.js`: about 46,000 characters of code, a single function `blackHoleScene(canvas)` with all its helpers, shaders and classes inside it, and these imports (visible in the code panel):
 
-<figure class="themed"><img class="light" src="img/code-three.png" alt="The code panel on the Black hole template: the import lines and the start of the blackHoleScene function" loading="lazy"><img class="dark" src="img/code-three-dark.png" alt="The same code panel in the dark theme" loading="lazy"><figcaption>The Black hole's code: real imports of three.js and its post-processing addons, then the scene function.</figcaption></figure>
+<figure class="themed"><img class="light" src="img/code-three.png" alt="The code panel on the black hole scene: the import lines and the start of the blackHoleScene function" loading="lazy"><img class="dark" src="img/code-three-dark.png" alt="The same code panel in the dark theme" loading="lazy"><figcaption>The Black hole's code: real imports of three.js and its post-processing addons, then the scene function.</figcaption></figure>
 
 ```js
 import * as THREE from 'three'

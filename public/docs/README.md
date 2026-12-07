@@ -8,8 +8,7 @@ It runs in your browser. Nothing is uploaded; a shared link carries the code in 
 
 - You use tween.js and want to _see_ a `Timeline` instead of counting milliseconds.
 - You want to draw an easing curve and get a `cubicBezier(…)` you can paste into code.
-- You want to start from a finished scene (a sign-in flow, a product film, a dot globe) and take it apart.
-- You are moving an animation between tween.js, es6-tween and Kute.js.
+- You want to draw an easing curve and see it play.
 
 ## Where to go
 
@@ -18,10 +17,8 @@ It runs in your browser. Nothing is uploaded; a shared link carries the code in 
 <a href="#/guide-first-animation"><b>Your first animation</b><span>Build a bouncing ball from an empty timeline</span></a>
 <a href="#/guide-easing"><b>Easing and curves</b><span>Presets, cubic-bezier and the curve tool</span></a>
 <a href="#/guide-code"><b>Timeline and code</b><span>Write code or drag keyframes: both stay in sync</span></a>
-<a href="#/guide-product-motion"><b>Product motion scenes</b><span>The long, many-layer templates and how they are built</span></a>
 <a href="#/guide-three"><b>Three.js scenes</b><span>A layer drawn by real three.js code</span></a>
 <a href="#/guide-share"><b>Sharing links</b><span>The code in the address, and what a broken link tells you</span></a>
-<a href="#/guide-migrate"><b>Other libraries</b><span>Import from and export to es6-tween and Kute.js</span></a>
 <a href="#/ref-window"><b>The window</b><span>Panels, dividers and what is locked while playing</span></a>
 <a href="#/ref-menu"><b>Menus</b><span>Every menu and every action</span></a>
 <a href="#/ref-layers"><b>Layers and Properties</b><span>Every field of a layer</span></a>
@@ -30,7 +27,6 @@ It runs in your browser. Nothing is uploaded; a shared link carries the code in 
 <a href="#/ref-code"><b>Code format</b><span>The exact contract of layers, timeline and duration</span></a>
 <a href="#/ref-scene"><b>Scene contract</b><span>What a three.js scene function receives and returns</span></a>
 <a href="#/ref-share"><b>Share links</b><span>The link format, byte for byte</span></a>
-<a href="#/ref-templates"><b>Templates</b><span>Every template, with a picture</span></a>
 <a href="#/ref-shortcuts"><b>Shortcuts</b><span>Every key and gesture</span></a>
 <a href="#/ref-themes"><b>Themes</b><span>System, light and dark</span></a>
 </div>
@@ -52,7 +48,7 @@ Five minutes, no setup. The numbered steps use the demo the editor opens with.
 > While the timeline **plays**, nothing can be moved or changed: the fields are greyed out and a drag shows a "not allowed" cursor with _Pause to edit_. Select, scrub, zoom and read all work. Pause, and you can edit again.
 
 > [!TIP]
-> In a hurry? Open the **Templates** menu, pick a finished scene, and change it. Undo (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) brings your own timeline back.
+> In a hurry? Press Play, drag keyframes, and change the code. Undo brings your timeline back.
 
 ### Try it here
 
@@ -66,7 +62,7 @@ New to the screen? [The window and panels](ref-window) names every part of it.
 
 ## Run it yourself
 
-The editor is a static web app built with Solid and Vite. From its folder:
+The editor is a static web app with no build step: plain ES modules, loaded directly. From its folder:
 
 ```sh
 bun install
