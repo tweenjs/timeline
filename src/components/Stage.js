@@ -1,6 +1,20 @@
 import {easingFunction, sampleTrack} from '../model/curveTools.js'
 import {COMP, RADIUS} from '../model/types.js'
-import {clamp, commit, doc, drag, locked, player, round, select, setDoc, setValue, subscribe, ui} from '../state.js'
+import {
+	clamp,
+	commit,
+	doc,
+	drag,
+	getDocVersion,
+	locked,
+	player,
+	round,
+	select,
+	setDoc,
+	setValue,
+	subscribe,
+	ui,
+} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html, svg} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
@@ -47,15 +61,23 @@ function mountScene(canvas, layer, code) {
 		.catch(error => fail(canvas, scene, error))
 }
 
-/** Easing functions per track: a document snapshot is never mutated, so they stay valid. */
+/**
+ * Easing functions per track. The document is edited in place, so an entry is
+ * only valid for the version of the document it was made for.
+ * @type {WeakMap<object, {version: number, easings: Array<(k: number) => number>}>}
+ */
 const easingCache = new WeakMap()
 
 /** The value of a property at any time, straight from the document. */
 function sampleOf(layer, prop, time) {
 	const track = layer.tracks[prop]
-	let easings = easingCache.get(track)
-	if (!easings) easingCache.set(track, (easings = track.slice(0, -1).map(keyframe => easingFunction(keyframe.ease))))
-	return sampleTrack(track, easings, time, layer.values[prop])
+	const version = getDocVersion()
+	let entry = easingCache.get(track)
+	if (!entry || entry.version !== version || entry.easings.length !== track.length - 1) {
+		entry = {version, easings: track.slice(0, -1).map(keyframe => easingFunction(keyframe.ease))}
+		easingCache.set(track, entry)
+	}
+	return sampleTrack(track, entry.easings, time, layer.values[prop])
 }
 
 /** The height of the tab over the stage: the composition is fitted below it. */

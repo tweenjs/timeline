@@ -140,8 +140,13 @@ function save() {
 	}
 }
 
+/** Bumped by every change of the document, which is edited in place: caches of what is derived from it check it. */
+let docVersion = 0
+export const getDocVersion = () => docVersion
+
 /** Call after the store changed: recompiles, saves and redraws. */
 export function commit({fromCode = false} = {}) {
+	docVersion++
 	const next = current
 
 	const layer = next.layers[ui.layer]
@@ -191,6 +196,7 @@ export function change(mutate) {
 
 /** @param {Keyframe} keyframe @param {CurveNode[]} nodes */
 export function setCurve(keyframe, nodes) {
+	docVersion++
 	const ease = keyframe.ease
 	if (ease.type !== 'curve') keyframe.ease = {type: 'curve', nodes}
 	else if (ease.nodes.length !== nodes.length) ease.nodes = nodes
