@@ -534,6 +534,17 @@ test.describe('timeline editor', () => {
 		await expect(time).toHaveText('0.00s / 4.00s')
 	})
 
+	test('properties: the fields show the selected layer', async ({page}) => {
+		await page.locator('.row.layer', {hasText: 'Ball'}).click()
+		await expect(page.locator('[data-layer-field="name"]')).toHaveValue('Ball')
+		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('circle')
+		await page.locator('.row.layer', {hasText: 'Card'}).click()
+		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('rect')
+		await page.locator('.row.layer', {hasText: 'Title'}).click()
+		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('text')
+		await expect(page.locator('[data-layer-field="align"]')).toHaveValue('center')
+	})
+
 	test('stage: a click outside every layer selects nothing', async ({page}) => {
 		// Nothing is selected to begin with, so no path is drawn over the animation.
 		await expect(page.locator('.shape-layer.selected')).toHaveCount(0)
@@ -644,10 +655,17 @@ test.describe('timeline editor', () => {
 		await choose(page, 'Media', 'pause')
 		await page.locator('.row.layer', {hasText: 'Card'}).click()
 		await page.locator('[data-layer-field="shape"]').selectOption('three')
-		await page.locator('#code-status').getByText('In sync').waitFor()
-		await page.locator('canvas.scene3d').first().waitFor()
+		await expect(code(page)).toHaveValue(/^function cubeScene\(canvas\) \{$/m)
+		await expect(code(page)).toHaveValue(/^\tscene: cubeScene,$/m)
+		await expect(page.locator('#code-status')).toHaveText('In sync')
+		await expect(page.locator('canvas.scene3d')).toBeVisible()
+		await expect(page.locator('.shape-layer[data-error]')).toHaveCount(0)
+
+		// One undo step turns the scene back into a rect.
 		await page.locator('#undo').click()
-		await page.locator('#undo').click()
+		await expect(page.locator('[data-layer-field="shape"]')).toHaveValue('rect')
+		await expect(page.locator('canvas.scene3d')).toHaveCount(0)
+		await expect(page.locator('#undo')).toBeDisabled()
 	})
 
 	test('playback draws a new frame on every display frame', async ({page}) => {
