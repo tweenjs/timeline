@@ -135,7 +135,7 @@ html[data-form] {
 	#app {
 		/* Clear of the status bar and the corners. The strip of the home indicator is thinner than its inset says. */
 		padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
-			max(var(--gap), env(safe-area-inset-bottom) - 14px) max(var(--gap), env(safe-area-inset-left));
+			max(var(--gap), env(safe-area-inset-bottom) - 8px) max(var(--gap), env(safe-area-inset-left));
 		/* The Code button of the toolbar is gone with the menu: the tabs show the code. */
 		&[data-code-hidden] timeline-code {
 			display: flex;
@@ -164,6 +164,10 @@ html[data-form] {
 html[data-standalone],
 html[data-standalone] body {
 	height: 100vh;
+}
+/* Its status bar lies over the page: the toolbar keeps a little way below it. */
+html[data-standalone][data-form] #app {
+	padding-top: calc(env(safe-area-inset-top) + var(--space-2));
 }
 
 html[data-form='tablet'] #app {
