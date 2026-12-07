@@ -14,7 +14,8 @@
 		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-title" content="Timeline" />
-		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+		<!-- The status bar has its own strip over the page, not a translucent one on top of it: iOS dims and blurs what lies under that. -->
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 		<script>
 			// The theme, before the first paint: the choice that was saved. Without one, CSS follows the system.
 			try {
