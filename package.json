@@ -25,6 +25,7 @@
 	"scripts": {
 		"vendor": "node scripts/vendor-tween.mjs",
 		"vendor:docs": "node scripts/docs-vendor.mjs",
+		"icons": "node scripts/icons.mjs",
 		"assemble": "node scripts/assemble-site.mjs",
 		"dev": "five-server . --port=5173 --no-browser",
 		"preview": "node scripts/assemble-site.mjs && five-server site --port=4173 --no-browser",
