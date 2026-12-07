@@ -98,7 +98,7 @@ function menuItem(item, root) {
 			role="menuitem"
 			class=${item.note ? 'detailed' : ''}
 			data-action=${item.action}
-			disabled=${item.disabled ? true : false}
+			?disabled=${item.disabled ? true : false}
 			title=${item.disabled ? 'Not available yet' : ''}
 			popovertarget=${root}
 			popovertargetaction="hide"
@@ -113,11 +113,14 @@ function menuItem(item, root) {
 export class TimelineMenu extends Base {
 	connectedCallback() {
 		this.addEventListener('pointerover', this.onPointerOver)
+		// Moving from one title to the next may not fire pointerover while a menu is open.
+		this.addEventListener('pointermove', this.onPointerOver)
 		this.addEventListener('pointerleave', this.onPointerLeave)
 	}
 
 	disconnectedCallback() {
 		this.removeEventListener('pointerover', this.onPointerOver)
+		this.removeEventListener('pointermove', this.onPointerOver)
 		this.removeEventListener('pointerleave', this.onPointerLeave)
 	}
 
@@ -133,7 +136,9 @@ export class TimelineMenu extends Base {
 	 * out of the bar and the menus they all close. Nothing opens by hover alone.
 	 */
 	onPointerOver = event => {
-		const title = event.target instanceof Element ? event.target.closest('.menu-title') : null
+		// The event is retargeted to this host: the real target is first on the path.
+		const target = event.composedPath()[0]
+		const title = target instanceof Element ? target.closest('.menu-title') : null
 		if (!title || !this.openMenus().length) return
 		const menu = title.nextElementSibling
 		if (menu instanceof HTMLElement && !menu.matches(':popover-open')) menu.showPopover()
@@ -152,6 +157,13 @@ export class TimelineMenu extends Base {
 					display: flex;
 					align-items: center;
 					white-space: nowrap;
+					justify-self: start;
+					z-index: 1;
+				}
+				#menu {
+					display: flex;
+					align-items: center;
+					gap: 2px;
 				}
 				.menu {
 					anchor-scope: --menu;
