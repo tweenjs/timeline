@@ -99,6 +99,13 @@ export class TimelineTabs extends Base {
 				:host([data-form='tablet']) [data-panel='timeline'] {
 					display: none;
 				}
+				/* Along the bottom of a phone, whose screen has round corners: the bar is as round. */
+				:host([data-form='phone']) {
+					border-radius: 22px;
+				}
+				:host([data-form='phone']) button {
+					border-radius: 18px;
+				}
 				/* Under a thumb: the symbol over its name. */
 				:host([data-form='phone']) button {
 					flex-direction: column;
