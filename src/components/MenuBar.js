@@ -6,8 +6,8 @@ import {controlsCss} from '../lib/controls.css.js'
 /** @typedef {{action: string, label: string, hint?: string, note?: string, disabled?: boolean}} Action */
 /** @typedef {Action | {href: string, label: string, hint?: string} | {heading: string} | {submenu: string, items: Item[]} | 'separator'} Item */
 
-/** @type {Array<{title: string, items: Item[]}>} */
-const menus = [
+/** The menus. A tablet and a phone have no menu bar: the toolbar lists them in a sheet. @type {Array<{title: string, items: Item[]}>} */
+export const menus = [
 	{
 		title: 'File',
 		items: [

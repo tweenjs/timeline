@@ -28,6 +28,8 @@ body {
 	margin: 0;
 }
 body {
+	overscroll-behavior: none;
+	-webkit-tap-highlight-color: transparent;
 	background: var(--color-background);
 	color: var(--gray-12);
 	font: var(--font-size-2) / var(--line-height-2) var(--default-font-family);
@@ -105,6 +107,164 @@ textarea {
 .resizing-rows * {
 	cursor: row-resize !important;
 	user-select: none !important;
+}
+
+/* ------------------------------------------------------------------------
+ * A tablet and a phone (src/form.js). The menu bar is gone: the toolbar has
+ * a button for it. The tabs pick the panel that is shown.
+ *
+ *   tablet       toolbar / stage | tabs + Properties or Code / playback / timeline
+ *   phone        toolbar / stage / playback / one panel / tabs
+ *   phone-wide   toolbar | tabs / stage | one panel / playback | (the panel)
+ *
+ * A rule here places a panel; what is inside it follows `:host([data-form])`
+ * in its own styles.
+ * ---------------------------------------------------------------------- */
+#tabs {
+	display: none;
+}
+html[data-form] {
+	/* Rows a finger can hit. */
+	--row: 40px;
+	--label: 220px;
+	touch-action: manipulation;
+	body {
+		/* The address bar of a phone comes and goes: the window is what is seen of it. */
+		height: 100dvh;
+	}
+	#app {
+		padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+			max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+		/* The Code button of the toolbar is gone with the menu: the tabs show the code. */
+		&[data-code-hidden] timeline-code {
+			display: flex;
+		}
+	}
+	#menu,
+	.divider-left,
+	.divider-right {
+		display: none;
+	}
+	#tabs {
+		display: flex;
+	}
+	#bar {
+		grid-row: 1;
+		grid-column: 1 / -1;
+	}
+}
+
+html[data-form='tablet'] #app {
+	grid-template-columns: minmax(0, 1fr) clamp(300px, 40%, 400px);
+	grid-template-rows: var(--space-7) var(--space-7) minmax(0, 1fr) var(--space-8) var(--bottom, 300px);
+	#stage {
+		grid-row: 2 / 4;
+		grid-column: 1;
+	}
+	#tabs {
+		grid-row: 2;
+		grid-column: 2;
+	}
+	#inspector,
+	#code-panel {
+		grid-row: 3;
+		grid-column: 2;
+	}
+	#transport,
+	.divider-bottom {
+		grid-row: 4;
+	}
+	#timeline {
+		grid-row: 5;
+	}
+	/* A wider strip than the gap it lies in, for a finger. */
+	.divider-bottom {
+		height: var(--space-5);
+		margin-top: calc(var(--space-5) / -2 - var(--gap) / 2);
+	}
+	&[data-panel='code'] #inspector,
+	&:not([data-panel='code']) #code-panel {
+		display: none;
+	}
+}
+
+html[data-form^='phone'] {
+	--gap: var(--space-1);
+	--label: 172px;
+	#app {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: var(--space-7) minmax(150px, 34dvh) var(--space-8) minmax(0, 1fr) var(--space-8);
+		row-gap: var(--space-1);
+	}
+	.divider {
+		display: none;
+	}
+	#stage {
+		grid-row: 2;
+		grid-column: 1;
+	}
+	#transport {
+		grid-row: 3;
+		grid-column: 1;
+	}
+	#timeline,
+	#inspector,
+	#code-panel {
+		grid-row: 4;
+		grid-column: 1;
+	}
+	#tabs {
+		grid-row: 5;
+		grid-column: 1;
+	}
+	#app:not([data-panel='timeline']) #timeline,
+	#app:not([data-panel='properties']) #inspector,
+	#app:not([data-panel='code']) #code-panel {
+		display: none;
+	}
+	/* The playback bar is joined to the timeline below it; over another panel it stands alone. */
+	#app:not([data-panel='timeline']) #transport {
+		height: var(--space-8);
+		padding-bottom: 0;
+		border-radius: var(--radius-4);
+		clip-path: none;
+	}
+}
+
+html[data-form='phone-wide'] #app {
+	grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+	grid-template-rows: var(--space-7) minmax(0, 1fr) var(--space-8);
+	column-gap: var(--space-2);
+	#bar {
+		grid-row: 1;
+		grid-column: 1;
+	}
+	#tabs {
+		grid-row: 1;
+		grid-column: 2;
+	}
+	#stage {
+		grid-row: 2;
+		grid-column: 1;
+	}
+	#transport {
+		grid-row: 3;
+		grid-column: 1;
+		height: var(--space-8);
+		padding-bottom: 0;
+		border-radius: var(--radius-4);
+		clip-path: none;
+	}
+	#timeline,
+	#inspector,
+	#code-panel {
+		grid-row: 2 / 4;
+		grid-column: 2;
+	}
+	#timeline {
+		border-radius: var(--radius-4);
+		clip-path: none;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
