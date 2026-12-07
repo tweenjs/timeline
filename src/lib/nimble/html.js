@@ -1,7 +1,9 @@
 /**
  * Vendored from nimble-html (MIT):
  * https://github.com/lume/nimble-html/blob/main/html.js
- * Local modifications: none (added this header only).
+ * Local modifications (marked "Local modification" below): top-level
+ * interpolations reach the caller on the first render; interpolated attributes
+ * are renamed while parsing so SVG attributes never hold the marker.
  */
 /**
  * A nimble `html` template tag function for declarative DOM creation and updates.
@@ -134,6 +136,12 @@ const templateCache = new WeakMap()
 
 /** Unique marker for interpolation sites */
 const INTERPOLATION_MARKER = '⧙⧘'
+
+/** RegExp for attributes (not .prop, @event, ?bool, !forced ones) whose value has an interpolation. */
+const INTERPOLATED_ATTRIBUTE_REGEXP = new RegExp(
+	`(\\s)([^\\s=/>"'.@?!][^\\s=/>"']*)=("[^"]*${INTERPOLATION_MARKER}\\d+${INTERPOLATION_MARKER}[^"]*"|'[^']*${INTERPOLATION_MARKER}\\d+${INTERPOLATION_MARKER}[^']*'|${INTERPOLATION_MARKER}\\d+${INTERPOLATION_MARKER}[^\\s>]*)`,
+	'g',
+)
 
 /** RegExp for matching interpolation markers */
 const INTERPOLATION_REGEXP = new RegExp(`${INTERPOLATION_MARKER}(\\d+)${INTERPOLATION_MARKER}`)
@@ -337,7 +345,15 @@ class Template {
 			if (isTemplate && isShadow && !isClonableShadow) parts.push(' shadowrootclonable')
 			parts.push(isSelfClosing ? ' />' : ' >')
 
-			return parts.join('')
+			// Local modification: an attribute with an interpolation is renamed, so that
+			// the marker never sits in a native attribute (SVG ones log a parse error to
+			// the console for each marker). The original name, in its authored case, is
+			// restored when the site is found.
+			return parts.join('').replace(INTERPOLATED_ATTRIBUTE_REGEXP, (_match, space, name, value) => {
+				const placeholder = `nimble-attr-${counter++}`
+				caseMappings.set(placeholder, name)
+				return `${space}${placeholder}=${value}`
+			})
 		})
 
 		// Use the standard HTML parser to parse the string into a template document
@@ -439,6 +455,7 @@ class Template {
 			const nodes = /** @type {TemplateNodes} */ (Object.freeze(Array.from(fragment.childNodes)))
 
 			templateInstance = new TemplateInstance(nodes, sites)
+			templateInstance.fragment = fragment
 
 			this.instances.set(key, templateInstance)
 		}
@@ -458,6 +475,15 @@ class Template {
 	updateInstance = (key = Symbol()) => {
 		const templateInstance = this.getInstance(key)
 		templateInstance.applyValues(this.values)
+		// Local modification: top-level interpolations insert their nodes into the
+		// fragment on the first render. Return what the fragment holds now, or they
+		// would never reach the caller (and the unchanged-nodes check would hide them
+		// from every later update).
+		const fragment = templateInstance.fragment
+		if (fragment && fragment.firstChild) {
+			templateInstance.nodes = /** @type {TemplateNodes} */ (Object.freeze(Array.from(fragment.childNodes)))
+			templateInstance.fragment = undefined
+		}
 		return templateInstance.nodes
 	}
 }
@@ -549,7 +575,7 @@ function findInterpolationSites(fragment, caseMappings) {
 						processedName = caseMappings.get(placeholder) || placeholder
 					} else {
 						type = 'attribute'
-						processedName = skipEqualityCheck ? name.slice(1) : name // Extract name after ! if present
+						processedName = caseMappings.get(name) || (skipEqualityCheck ? name.slice(1) : name) // Extract name after ! if present
 						// Ensure static forced attributes are set initially. Basically !foo="bar" acts like foo="bar".
 						if (isStatic && skipEqualityCheck) element.setAttribute(processedName, value)
 					}
@@ -689,6 +715,8 @@ function clearPreviousNodes(site) {
 class TemplateInstance {
 	nodes
 	sites
+	/** @type {DocumentFragment | undefined} The fragment the nodes still sit in, before their first use. */
+	fragment
 
 	/**
 	 * @param {TemplateNodes} nodes The cloned nodes for this template instance
