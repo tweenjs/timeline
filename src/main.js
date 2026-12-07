@@ -58,4 +58,5 @@ addEventListener('keydown', onKeyDown)
 addEventListener('hashchange', () => void openSharedLink())
 
 mirror()
-start()
+// The first render happens in a microtask (see Base): start once it is done.
+setTimeout(start, 0)
