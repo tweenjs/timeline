@@ -191,6 +191,16 @@ export class TimelineCurve extends Base {
 						font-size: 9px;
 						pointer-events: none;
 					}
+					/* What a finger presses: wider than the point or the handle drawn over it. Not there for a mouse. */
+					.hit {
+						fill: transparent;
+						pointer-events: none;
+					}
+				}
+				@media (pointer: coarse) {
+					#curve .hit {
+						pointer-events: auto;
+					}
 				}
 				:host([data-playing]) #curve .node,
 				:host([data-playing]) #curve .handle,
@@ -257,6 +267,24 @@ export class TimelineCurve extends Base {
 							  />`
 								: ''
 						}
+					`,
+					)}
+					${nodes.map(
+						(node, index) => svg`
+						${index > 0 ? svg`<circle class="hit" data-kind="in" data-index=${index} cx=${plotX(node.x + node.ix)} cy=${plotY(node.y + node.iy)} r="11" />` : ''}
+						${index < nodes.length - 1 ? svg`<circle class="hit" data-kind="out" data-index=${index} cx=${plotX(node.x + node.ox)} cy=${plotY(node.y + node.oy)} r="11" />` : ''}
+					`,
+					)}
+					${nodes.map(
+						(node, index) => svg`
+						<circle
+							class="hit"
+							data-kind="node"
+							data-index=${index}
+							cx=${plotX(node.x)}
+							cy=${plotY(node.y)}
+							r="11"
+						/>
 					`,
 					)}
 					${nodes.map(

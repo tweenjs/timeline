@@ -6,7 +6,10 @@ import './components/Inspector.js'
 import './components/Stage.js'
 import './components/TimelinePanel.js'
 import './components/CurveEditor.js'
+import './components/Tabs.js'
 import './layout.js'
+import './pwa.js'
+import {getForm, getPanel, onForm} from './form.js'
 import {onKeyDown, openSharedLink, start, subscribe, ui} from './state.js'
 
 const root = /** @type {HTMLElement | null} */ (document.getElementById('root'))
@@ -20,6 +23,7 @@ root.innerHTML = `
 	<timeline-code id="code-panel" class="panel"></timeline-code>
 	<timeline-transport id="transport"></timeline-transport>
 	<timeline-timeline id="timeline" class="panel"></timeline-timeline>
+	<timeline-tabs id="tabs"></timeline-tabs>
 	<timeline-divider class="divider divider-left" side="left"></timeline-divider>
 	<timeline-divider class="divider divider-right" side="right"></timeline-divider>
 	<timeline-divider class="divider divider-bottom" side="bottom"></timeline-divider>
@@ -53,6 +57,21 @@ function mirror() {
 	else app.dataset.codeHidden = ''
 }
 subscribe(mirror)
+
+/** The form of the window (form.js), on every part of it: their own styles follow it. */
+function mirrorForm() {
+	if (!(app instanceof HTMLElement)) return
+	const form = getForm()
+	// A tablet has no Timeline tab: its timeline is always there.
+	const panel = form === 'tablet' && getPanel() === 'timeline' ? 'properties' : getPanel()
+	app.dataset.panel = panel
+	for (const host of app.children) {
+		if (form) host.setAttribute('data-form', form)
+		else host.removeAttribute('data-form')
+	}
+}
+onForm(mirrorForm)
+mirrorForm()
 
 addEventListener('keydown', onKeyDown)
 addEventListener('hashchange', () => void openSharedLink())

@@ -8,6 +8,9 @@ await rm('site', {recursive: true, force: true})
 await mkdir('site', {recursive: true})
 
 await cp('index.html', 'site/index.html')
+// The installed app: its manifest, and the worker that keeps the files for offline use.
+await cp('manifest.webmanifest', 'site/manifest.webmanifest')
+await cp('sw.js', 'site/sw.js')
 await cp('src', 'site/src', {recursive: true})
 await cp('vendor', 'site/vendor', {recursive: true})
 // public/ is the site's root files: the docs are at docs/ (Help > Docs).

@@ -17,4 +17,5 @@
   - [Three.js scene contract](ref-scene)
   - [Share links](ref-share)
   - [Shortcuts](ref-shortcuts)
+  - [Phone, tablet and the installed app](ref-touch)
   - [Themes](ref-themes)

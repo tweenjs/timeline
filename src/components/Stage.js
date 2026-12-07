@@ -85,16 +85,84 @@ const TAB = 32
 
 /** @param {HTMLElement} stage @param {HTMLElement} comp */
 function fit(stage, comp) {
+	// A small stage (a phone) gives the space around the composition to the composition.
+	const around = stage.clientWidth < 520 ? 16 : 40
 	compScale = clamp(
-		Math.min((stage.clientWidth - 40) / COMP.width, (stage.clientHeight - 40 - TAB) / COMP.height),
+		Math.min((stage.clientWidth - around) / COMP.width, (stage.clientHeight - around - TAB) / COMP.height),
 		0.2,
 		2,
 	)
 	if (comp) comp.style.transform = `scale(${compScale})`
 }
 
+/**
+ * The fingers on the stage, by pointer. One drags a layer, as a mouse does; a
+ * second one beside it scales and turns the selected layer: the two are pinched
+ * together or apart, and turned about each other.
+ * @type {Map<number, PointerEvent>}
+ */
+const fingers = new Map()
+/** Whether two fingers took over: the drag of the first one moves nothing more. */
+let pinching = false
+
+const onFingerMove = event => {
+	if (fingers.has(event.pointerId)) fingers.set(event.pointerId, event)
+}
+const onFingerUp = event => {
+	fingers.delete(event.pointerId)
+	if (fingers.size) return
+	removeEventListener('pointermove', onFingerMove)
+	removeEventListener('pointerup', onFingerUp)
+	removeEventListener('pointercancel', onFingerUp)
+}
+
+/** How far apart the two fingers are, and the angle of the line between them, in degrees. */
+function span() {
+	const [a, b] = [...fingers.values()]
+	const x = b.clientX - a.clientX
+	const y = b.clientY - a.clientY
+	return {length: Math.max(Math.hypot(x, y), 1), angle: (Math.atan2(y, x) * 180) / Math.PI}
+}
+
+/** A finger is down on the stage. @param {PointerEvent} event */
+function touchStage(event) {
+	if (event.pointerType !== 'touch') return
+	if (!fingers.size) {
+		pinching = false
+		addEventListener('pointermove', onFingerMove)
+		addEventListener('pointerup', onFingerUp)
+		addEventListener('pointercancel', onFingerUp)
+	}
+	fingers.set(event.pointerId, event)
+	if (fingers.size !== 2) return
+
+	const index = ui.layer
+	if (!player.doc.layers[index] || locked()) return
+	pinching = true
+	const from = span()
+	const scale = player.valueOf(index, 'scale')
+	const rotation = player.valueOf(index, 'rotation')
+	// The angle is followed from frame to frame, so that a turn past half a circle goes on.
+	let last = from.angle
+	let turned = 0
+
+	drag(event, () => {
+		if (fingers.size < 2) return
+		const now = span()
+		turned += ((now.angle - last + 540) % 360) - 180
+		last = now.angle
+		setDoc(draft => {
+			setValue(draft, index, 'scale', +clamp((scale * now.length) / from.length, 0.05, 50).toFixed(2))
+			setValue(draft, index, 'rotation', Math.round(rotation + turned))
+		})
+		commit()
+	})
+}
+
 /** Dragging a layer sets its position at the playhead. */
 function grab(event, index) {
+	// A second finger does not pick another layer: with the first it scales and turns (touchStage).
+	if (event.pointerType === 'touch' && fingers.size) return
 	select(index)
 	const startX = event.clientX
 	const startY = event.clientY
@@ -104,6 +172,7 @@ function grab(event, index) {
 	if (locked()) return
 
 	drag(event, moved => {
+		if (pinching) return
 		setDoc(draft => {
 			setValue(draft, index, 'x', Math.round(x + (moved.clientX - startX) / compScale))
 			setValue(draft, index, 'y', Math.round(y + (moved.clientY - startY) / compScale))
@@ -134,6 +203,8 @@ const stageCss = `
 	position: absolute;
 	inset: 0;
 	overflow: hidden;
+	/* Fingers here move, scale and turn layers: the page stays where it is. */
+	touch-action: none;
 }
 .stage > .tabs {
 	position: absolute;
@@ -370,8 +441,10 @@ export class TimelineStage extends Base {
 			<div
 				class="stage"
 				.onpointerdown=${event => {
-					// A press on the empty stage, outside every layer, selects nothing.
-					if (!event.target.closest('.shape-layer')) select(-1)
+					// A press on the empty stage, outside every layer, selects nothing: unless it is the second finger of two.
+					const second = event.pointerType === 'touch' && fingers.size > 0
+					if (!second && !event.target.closest('.shape-layer')) select(-1)
+					touchStage(event)
 				}}
 			>
 				<header class="tabs">
