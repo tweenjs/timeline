@@ -91,7 +91,7 @@ Rules for the import lines:
 - Only **single-line** statements of the form `import … from 'three'` or `from 'three/…'` are read as the scene's imports. Namespace (`* as THREE`), named (`{A, B as C}`) and default forms are understood. A path starting with `three/examples/jsm/` is read as `three/addons/`.
 - Any other module fails when the scene starts: `'<path>' cannot be imported in the editor. It has: three, three/addons/….`, a name that the module does not have gives `'<path>' has no export named <name>.`, and a statement that cannot be read `This import cannot be read: <statement>`.
 - Imports of anything that is not three.js are ignored by the editor, as for all code, and the scene cannot use them.
-- three.js is a **lazy chunk**: it is only downloaded when a document has a `three` layer.
+- three.js is **not part of the editor**: it is only downloaded when a document has a `three` layer, and only the modules the scene imports. It comes from the jsDelivr CDN (`cdn.jsdelivr.net`, a third party) at a fixed version. When it cannot be reached, the scene stops with `'<path>' could not be loaded from cdn.jsdelivr.net: three.js needs the network.`
 
 ## Stored as code
 

@@ -37,3 +37,5 @@ The editor is an installable web app, and opens with no network once it has been
 - **iPhone and iPad:** in Safari, **Share** › **Add to Home Screen**.
 
 Online, the app always reads the newest files; the kept copies are only used when there is no network.
+
+Two libraries are the exception: three.js (for a `three` layer) and the grammar that colours the code. They are loaded from the jsDelivr CDN (`cdn.jsdelivr.net`, a third party) at a fixed version, the first time they are needed, and are kept from then on. So with no network a `three` layer draws only after one has been drawn online, and the code is coloured only after it has been coloured online; everything else works at once. The same holds for these docs, which read Docsify and Mermaid from that CDN: they open offline after they were opened online in the installed app.
