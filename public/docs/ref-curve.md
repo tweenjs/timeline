@@ -215,17 +215,6 @@ How many nodes some built-in easings need when traced (for example by choosing _
 
 Traced curves are **not exact**, which is why presets stay presets until you ask for a custom curve.
 
-## SVG path data
-
-The [`owneasing`](https://www.npmjs.com/package/owneasing) package describes an easing as SVG path data, and the editor reads and writes that form:
-
-- `OwnEasing(d)` is available in code **without an import** (an `import ... from 'owneasing'` line is ignored when the code runs). `OwnEasing(d, accuracy, width, height)` returns a curve easing; `accuracy` is accepted and ignored, and `width` and `height` (default 100 each) are the size of the box the path is drawn in.
-- A curve is written as path data in a 100 × 100 box with the value going **up** (y flipped), progress running left to right. For example the preset _Ease_ is `M0,100 C25,90 25,0 100,0`.
-- Paths with the commands `M`, `L`, `H`, `V`, `C`, `S`, `Q` and `T`, absolute or relative, are read (lines and quadratics become cubic béziers). `Z` is ignored. Any other command, such as the arc `A`, is refused with `Easing paths with "A" commands are not supported.`; text that is not numbers gives `This easing path could not be read.`, and a path without segments `This easing path has no segments.`.
-- The ends are pinned to (0, 0) and (1, 1) after reading, so a path that does not start at the bottom left and end at the top right is moved there.
-
-The project does not bundle or depend on `owneasing`; it is only named in exported code.
-
 ## See also
 
 - [Easing and curves](guide-easing): the guide, with live examples.

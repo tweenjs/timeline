@@ -130,7 +130,7 @@ Typing the same code back changes nothing: the editor compares what the code **m
 
 Whenever the code changes (350 ms after you stop typing) the editor runs it and rebuilds the timeline from what it **observed**:
 
-1. The `import` statements are removed. The names the code uses must be defined by the code itself or be one of the names the editor provides: `Tween`, `Timeline`, `Easing`, `cubicBezier`, `curveEasing`, `OwnEasing` (see [Curve tool](ref-curve#svg-path-data)) and a stub `requestAnimationFrame`. So `import … from` anything is accepted, but a name that is not provided or defined is a `ReferenceError`.
+1. The `import` statements are removed. The names the code uses must be defined by the code itself or be one of the names the editor provides: `Tween`, `Timeline`, `Easing`, `cubicBezier`, `curveEasing` (see [Curve tool](ref-curve#in-code)) and a stub `requestAnimationFrame`. So `import … from` anything is accepted, but a name that is not provided or defined is a `ReferenceError`.
 2. `export const`, `export let`, `export var`, `export function` and `export class` lose their `export`, and `export default x` becomes the timeline. Everything else is read by name: `layers`, `timeline` and `duration`.
 3. The result runs as a **function body** in strict mode, in the page, with `Tween` and `Timeline` replaced by **recording** versions of the real classes. Nothing is animated: the recorders only note every tween.
 4. The real `Timeline` works out where each tween starts. One update at the very end of the timeline reports every start, so offsets, `delay()`, labels, tweens added **without** an offset (they follow the previous one) and **nested timelines** all work.
