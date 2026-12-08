@@ -13,6 +13,7 @@
   - [Layers and Properties](ref-layers)
   - [Timeline, keyframes and playback](ref-timeline)
   - [Curve tool](ref-curve)
+  - [Templates](ref-templates)
   - [Code format](ref-code)
   - [Three.js scene contract](ref-scene)
   - [Share links](ref-share)
