@@ -67,7 +67,7 @@ export class TimelineCurve extends Base {
 		}
 	}
 
-	lastDown = {time: 0, target: ''}
+	lastDown = {time: -Infinity, target: ''}
 
 	onPointerDown = event => {
 		const nodes = selectedNodes()
@@ -80,7 +80,7 @@ export class TimelineCurve extends Base {
 		// Double clicks are detected here: the first click may already have changed the graph.
 		const target = kind + (kind ? index : '')
 		const double = event.timeStamp - this.lastDown.time < 350 && this.lastDown.target === target
-		this.lastDown = {time: double ? 0 : event.timeStamp, target}
+		this.lastDown = {time: double ? -Infinity : event.timeStamp, target}
 
 		if (double) {
 			event.preventDefault()
