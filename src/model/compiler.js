@@ -1,6 +1,6 @@
 import {Easing, Timeline, Tween} from '@tweenjs/tween.js'
 import {cubicBezier, curveEasing} from './easingCurve.js'
-import {easeOf, easingByName, nameByEasing, pathToNodes} from './curveTools.js'
+import {easeOf, easingByName, nameByEasing} from './curveTools.js'
 import {BLACK_HOLE, CUBE, isThreeImport, sameScene, threeImports} from './scenes.js'
 import {LINEAR, PROPS, RADIUS, createLayer, keyframeTimes, presetEase} from './types.js'
 
@@ -205,17 +205,11 @@ export function unsupported(what) {
 	return new Error(what + ' is not supported by the timeline editor.')
 }
 
-/** `OwnEasing(d)` from the `owneasing` package: an easing drawn as SVG path data. @param {string} d @param {number} [_accuracy] @param {number} [width] @param {number} [height] @returns {EasingFn} */
-export function ownEasing(d, _accuracy, width = 100, height = 100) {
-	return curveEasing(pathToNodes(d, width, height))
-}
-
 /** What every dialect can use without importing it. */
 export const commonScope = {
 	Easing,
 	cubicBezier,
 	curveEasing,
-	OwnEasing: ownEasing,
 	requestAnimationFrame: () => 0,
 }
 

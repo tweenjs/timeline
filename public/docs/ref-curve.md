@@ -23,7 +23,9 @@ Choosing _Custom curve_ on a keyframe that has a preset keeps the shape: the pre
 
 ## The graph
 
-<figure class="themed"><img class="light" src="img/curve-tool.png" alt="A custom curve with amber anchors, white handles with their arms, and the playhead dot" loading="lazy"><img class="dark" src="img/curve-tool-dark.png" alt="The same curve tool in the dark theme" loading="lazy"><figcaption>A custom curve: grey squares are the pinned ends, amber squares are anchors you can move, circles are handles, and the dot is the playhead.</figcaption></figure>
+<div data-editor="curve" data-width="380" data-height="632" data-select="Ball" data-prop="y" data-key="0" data-seek="700" data-title="The curve tool"></div>
+
+This is the curve tool itself, on the bouncing ball of the editor's demo: grey squares are the pinned ends, amber squares are anchors you can move, circles are handles, and the dot is the playhead. Drag them, double-click the graph to add an anchor, try the shape buttons, and press **Play** to watch the dot follow the curve. **Reset** starts it again; nothing you do here changes your own timeline.
 
 | Part                | Meaning                                                                                                                                                                                                          |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -214,17 +216,6 @@ Tracing (`fitCurveNodes`) samples the function and builds nodes until the curve 
 How many nodes some built-in easings need when traced (for example by choosing _Custom curve_ on them): all the others 4 or fewer, `Cubic.InOut` 6, `Quintic.InOut` 7, `Circular.InOut` 7, `Back.InOut` 8, `Bounce.In` and `Bounce.Out` 8, `Exponential.InOut` 9, `Elastic.In` and `Elastic.Out` 9, `Bounce.InOut` 15 and `Elastic.InOut` 16.
 
 Traced curves are **not exact**, which is why presets stay presets until you ask for a custom curve.
-
-## SVG path data
-
-The [`owneasing`](https://www.npmjs.com/package/owneasing) package describes an easing as SVG path data, and the editor reads and writes that form:
-
-- `OwnEasing(d)` is available in code **without an import** (an `import ... from 'owneasing'` line is ignored when the code runs). `OwnEasing(d, accuracy, width, height)` returns a curve easing; `accuracy` is accepted and ignored, and `width` and `height` (default 100 each) are the size of the box the path is drawn in.
-- A curve is written as path data in a 100 × 100 box with the value going **up** (y flipped), progress running left to right. For example the preset _Ease_ is `M0,100 C25,90 25,0 100,0`.
-- Paths with the commands `M`, `L`, `H`, `V`, `C`, `S`, `Q` and `T`, absolute or relative, are read (lines and quadratics become cubic béziers). `Z` is ignored. Any other command, such as the arc `A`, is refused with `Easing paths with "A" commands are not supported.`; text that is not numbers gives `This easing path could not be read.`, and a path without segments `This easing path has no segments.`.
-- The ends are pinned to (0, 0) and (1, 1) after reading, so a path that does not start at the bottom left and end at the top right is moved there.
-
-The project does not bundle or depend on `owneasing`; it is only named in exported code.
 
 ## See also
 

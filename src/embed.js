@@ -11,7 +11,8 @@
  * - Its start can be set by the address: which layer and
  *   keyframe are selected, where the playhead is, which menu is open.
  *
- *   embed     window | stage | properties | timeline | transport | code | menu
+ *   embed     window | stage | properties | curve | timeline | transport | code | menu
+ *             (curve: the keyframe fields with the curve tool, over the transport)
  *   select    the name of a layer to select; with `prop` (x, y, scale,
  *             rotation, opacity) and `key` (index) a keyframe
  *   seek      the playhead, in ms

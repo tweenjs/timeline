@@ -708,7 +708,7 @@
 
 	// ----- The real editor, in the page. -----
 	// <div data-editor="timeline" data-width="1200" data-height="360" data-title="…" …></div>
-	// Attributes: data-editor (the part to show: window, stage, properties, timeline, transport, code, menu),
+	// Attributes: data-editor (the part to show: window, stage, properties, curve, timeline, transport, code, menu),
 	// data-width/data-height (the size it is laid out at, in px: it is scaled down to fit the page),
 	// data-select, data-prop, data-key, data-seek, data-play, data-menu, data-sub, data-do
 	// (see src/embed.ts), and data-code (code of a timeline to open as a shared link, which asks first).
@@ -725,7 +725,8 @@
 		var hash = root.dataset.code ? '#' + encodeCode(root.dataset.code) : ''
 		var src = EDITOR + 'index.html?' + query.join('&') + hash
 
-		var frame = el('div', {class: 'frame'}, [el('p', {class: 'loading', text: 'Loading the editor…'})])
+		var note = el('p', {class: 'loading', text: 'Loading the editor…'})
+		var frame = el('div', {class: 'frame'}, [note])
 		var reset = el('button', {type: 'button', text: 'Reset', title: 'Start this example again'})
 		var full = el('a', {href: EDITOR_PAGE + hash, target: '_blank', rel: 'noopener', text: 'Open the full editor'})
 		root.classList.add('demo', 'embed')
@@ -742,8 +743,12 @@
 
 		var iframe = null
 		function fit() {
+			// Never wider than it is laid out: a narrow part, such as the curve tool, keeps its size.
+			// The border of the frame is around the editor, not over it.
+			var border = frame.offsetWidth - frame.clientWidth
+			frame.style.maxWidth = W + border + 'px'
 			var scale = Math.min(1, frame.clientWidth / W)
-			frame.style.height = H * scale + 'px'
+			frame.style.height = H * scale + border + 'px'
 			if (iframe) iframe.style.transform = 'scale(' + scale + ')'
 		}
 		function load() {
@@ -751,6 +756,10 @@
 			iframe = el('iframe', {title: root.dataset.title || 'The timeline editor', src: src, width: W, height: H})
 			iframe.style.width = W + 'px'
 			iframe.style.height = H + 'px'
+			// The note is under the editor, but the spinner Docsify draws with it is over it.
+			iframe.addEventListener('load', function () {
+				note.remove()
+			})
 			frame.append(iframe)
 			fit()
 		}

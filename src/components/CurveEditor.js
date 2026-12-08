@@ -35,19 +35,30 @@ export class TimelineCurve extends Base {
 
 	connectedCallback() {
 		this.unsubscribeStore = subscribe(() => this.update())
-		this.unframe = player.onFrame(time => {
-			const dot = /** @type {SVGCircleElement | null} */ (this.shadowRoot?.querySelector('#curve-dot'))
-			if (!dot?.isConnected || !ui.prop) return
-			const track = player.doc.layers[ui.layer]?.tracks[ui.prop]
-			const from = track?.[ui.key]
-			const to = track?.[ui.key + 1]
-			const inside = !!from && !!to && time >= from.t && time <= to.t
-			dot.style.display = inside ? '' : 'none'
-			if (!inside) return
-			const x = (time - from.t) / (to.t - from.t)
-			const y = clamp(player.easingOf(from)?.(x) ?? x, PLOT.min, PLOT.max)
-			dot.setAttribute('transform', `translate(${round(plotX(x))} ${round(plotY(y))})`)
-		})
+		this.unframe = player.onFrame(time => this.placeDot(time))
+		// The first graph is in the page a microtask later (see Base): its dot is placed then.
+		queueMicrotask(() => this.placeDot(player.time))
+	}
+
+	/** A graph that was drawn again has a new dot: it goes where the playhead is. */
+	update() {
+		super.update()
+		this.placeDot(player.time)
+	}
+
+	/** Moves the dot to the playhead, or hides it outside of the segment. @param {number} time */
+	placeDot(time) {
+		const dot = /** @type {SVGCircleElement | null} */ (this.shadowRoot?.querySelector('#curve-dot'))
+		if (!dot?.isConnected || !ui.prop) return
+		const track = player.doc.layers[ui.layer]?.tracks[ui.prop]
+		const from = track?.[ui.key]
+		const to = track?.[ui.key + 1]
+		const inside = !!from && !!to && time >= from.t && time <= to.t
+		dot.style.display = inside ? '' : 'none'
+		if (!inside) return
+		const x = (time - from.t) / (to.t - from.t)
+		const y = clamp(player.easingOf(from)?.(x) ?? x, PLOT.min, PLOT.max)
+		dot.setAttribute('transform', `translate(${round(plotX(x))} ${round(plotY(y))})`)
 	}
 
 	disconnectedCallback() {
@@ -67,7 +78,7 @@ export class TimelineCurve extends Base {
 		}
 	}
 
-	lastDown = {time: 0, target: ''}
+	lastDown = {time: -Infinity, target: ''}
 
 	onPointerDown = event => {
 		const nodes = selectedNodes()
@@ -80,7 +91,7 @@ export class TimelineCurve extends Base {
 		// Double clicks are detected here: the first click may already have changed the graph.
 		const target = kind + (kind ? index : '')
 		const double = event.timeStamp - this.lastDown.time < 350 && this.lastDown.target === target
-		this.lastDown = {time: double ? 0 : event.timeStamp, target}
+		this.lastDown = {time: double ? -Infinity : event.timeStamp, target}
 
 		if (double) {
 			event.preventDefault()

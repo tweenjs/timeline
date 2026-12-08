@@ -43,7 +43,7 @@ error. They need Playwright's Chromium (`bunx playwright install chromium`). `bu
 src/model/     the document and everything computed from it; plain ES modules, no DOM, no framework
   types.js         Doc, Layer, Keyframe, Ease
   easingCurve.js   curve easings (cubicBezier, curveEasing), which the editor runs; generated code imports them from @tweenjs/tween.js
-  curveTools.js    tracing easings into curves, SVG path data, sampling tracks
+  curveTools.js    tracing easings into curves, sampling tracks
   compiler.js      generateCode(doc) and parseCode(code)
   demo.js          the starting timeline
   share.js         share links: the code in base64, in the URL fragment

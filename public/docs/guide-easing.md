@@ -73,9 +73,11 @@ In the curve tool, drag above the top of the graph or below its bottom. Your fir
 
 ## Drawing a curve
 
-<figure class="themed"><img class="light" src="img/curve-tool.png" alt="The curve tool: a graph with grey end points, gold points, white handles and a black dot for the playhead" loading="lazy"><img class="dark" src="img/curve-tool-dark.png" alt="The curve tool in the dark theme" loading="lazy"><figcaption>The curve tool. Grey squares are the fixed ends, gold squares are points, white circles are handles, and the black dot is where the playhead is on the curve.</figcaption></figure>
+<div data-editor="curve" data-width="380" data-height="632" data-select="Ball" data-prop="y" data-key="0" data-seek="700" data-title="The curve tool"></div>
 
-1. Select a keyframe that has a keyframe after it, and choose **Custom curve** in **Easing** (or click one of the ready-made buttons).
+This is the real curve tool, on a curve with five points: try each step below in it. Grey squares are the fixed ends, gold squares are points, white circles are handles, and the black dot is where the playhead is on the curve.
+
+1. Select a keyframe that has a keyframe after it, and choose **Custom curve** in **Easing** (or click one of the ready-made buttons). Above, that is already done.
 2. **Drag a point** to move it, and **a handle** to bend the curve around its point. Handles of a point stay in line, so the curve stays smooth.
 3. Hold <kbd>Alt</kbd> while dragging a handle to bend **one side only**. That makes a sharp corner.
 4. **Double-click the graph** to add a point; **double-click a point** to remove it. The two ends cannot be removed.

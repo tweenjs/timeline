@@ -167,6 +167,29 @@ test.describe('timeline editor', () => {
 		await expect(page.locator('#easing')).toHaveValue('Linear.None')
 	})
 
+	test('the docs show the curve tool itself, to try in the page', async ({page}) => {
+		await page.goto('docs/index.html#/ref-curve')
+		const demo = page.locator('[data-editor="curve"]')
+		await demo.scrollIntoViewIfNeeded()
+		const editor = demo.frameLocator('iframe')
+
+		// Only the keyframe fields and the transport: the bounce of the demo's ball, with five points.
+		await expect(editor.locator('#curve .node')).toHaveCount(5)
+		await expect(editor.locator('[data-layer-field="name"]')).toHaveCount(0)
+		await expect(editor.locator('#stage')).toBeHidden()
+		await expect(editor.locator('#transport')).toBeVisible()
+
+		// It is the real tool: a shape button replaces the curve, a double click adds a point.
+		await editor.locator('[data-curve="Overshoot"]').click()
+		await expect(editor.locator('#curve .node')).toHaveCount(2)
+		await editor.locator('#curve').dblclick({position: {x: 150, y: 40}})
+		await expect(editor.locator('#curve .node')).toHaveCount(3)
+
+		// Reset starts the example again.
+		await demo.getByRole('button', {name: 'Reset'}).click()
+		await expect(editor.locator('#curve .node')).toHaveCount(5)
+	})
+
 	test('File menu: create, save, open', async ({page}) => {
 		const menu = (title: string, item: string) => async () => {
 			await page.locator('.menu-title', {hasText: title}).click()

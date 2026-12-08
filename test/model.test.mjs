@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {generateCode, parseCode, normalizeDoc} from '../src/model/compiler.js'
 import {demo} from '../src/model/demo.js'
-import {fitCurveNodes, nodesToPath, pathToNodes, easingByName, curvePresets} from '../src/model/curveTools.js'
+import {fitCurveNodes, easingByName, curvePresets} from '../src/model/curveTools.js'
 import {curveEasing, cubicBezier} from '../src/model/easingCurve.js'
 import {encodeDoc, decodeDoc, encodeCode, decodeCode} from '../src/model/share.js'
 import {readPack, tarGz, writePack} from '../src/model/pack.js'
@@ -24,18 +24,6 @@ test('built-in easings trace into curves within tolerance', () => {
 		// Circular has vertical tangents, where a small x error is a large y error.
 		assert.ok(error < (name.startsWith('Circular') ? 0.06 : 0.012), `${name}: ${error}`)
 	}
-})
-
-test('curves survive the trip through SVG path data', () => {
-	for (const [name, make] of Object.entries(curvePresets)) {
-		const nodes = make()
-		const back = pathToNodes(nodesToPath(nodes))
-		const a = curveEasing(nodes)
-		const b = curveEasing(back)
-		for (let i = 0; i <= 50; i++) assert.ok(Math.abs(a(i / 50) - b(i / 50)) < 0.002, name)
-	}
-	assert.equal(nodesToPath(curvePresets.Ease()), 'M0,100 C25,90 25,0 100,0')
-	assert.throws(() => pathToNodes('M0,100 A5,5 0 0 1 100,0'), /not supported/)
 })
 
 for (const [name, make] of Object.entries(all)) {

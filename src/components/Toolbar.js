@@ -222,6 +222,10 @@ export class TimelineTransport extends Base {
 				:host([data-form^='phone']) #loop {
 					order: 3;
 				}
+				/* Under the curve tool on its own (embed.js): the time is shown whole. */
+				:host([data-embed='curve']) #time {
+					flex: none;
+				}
 			</style>
 			<span class="side start">
 				<span class="tab">Timeline</span>
