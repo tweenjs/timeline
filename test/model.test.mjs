@@ -1,6 +1,7 @@
 // Model tests: the compiler and the demo document, without a browser.
 // Run with `bun run test-model`. Plain ES modules, no build.
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {generateCode, parseCode, normalizeDoc} from '../src/model/compiler.js'
@@ -367,4 +368,55 @@ test('generated code imports every helper from the package, never from a file', 
 		).doc,
 	)
 	assert.match(bezier, /^import \{Easing, cubicBezier, Timeline, Tween\} from '@tweenjs\/tween\.js'$/m)
+})
+
+test('what is read from the CDN is the version that is installed', () => {
+	// node_modules is what the types, the typecheck and these tests read: the CDN must serve the same release.
+	const read = path => readFileSync(new URL('../' + path, import.meta.url))
+	const installed = name => JSON.parse(read(`node_modules/${name}/package.json`).toString()).version
+	const cdn = name => `https://cdn.jsdelivr.net/npm/${name}@${installed(name)}/`
+
+	// The editor: the import map of index.html, and nothing in it but these.
+	const map = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(read('index.html').toString())[1])
+	assert.deepEqual(map.imports, {
+		three: cdn('three') + 'build/three.module.js',
+		'three/addons/': cdn('three') + 'examples/jsm/',
+		'@lezer/common': cdn('@lezer/common') + 'dist/index.js',
+		'@lezer/lr': cdn('@lezer/lr') + 'dist/index.js',
+		'@lezer/highlight': cdn('@lezer/highlight') + 'dist/index.js',
+		'@lezer/javascript': cdn('@lezer/javascript') + 'dist/index.js',
+	})
+
+	// The docs: every address of the CDN in the page and in widgets.js, with the hash of the installed file.
+	const found = []
+	for (const file of ['public/docs/index.html', 'public/docs/widgets.js']) {
+		const text = read(file).toString()
+		const pattern = /['"](https:\/\/cdn\.jsdelivr\.net\/[^'"]+)['"],?\s+integrity[=:]\s*['"]([^'"]+)['"]/g
+		const here = [...text.matchAll(pattern)].map(([, url, integrity]) => ({url, integrity}))
+		// No address of the CDN without a hash beside it.
+		assert.equal(here.length, text.split('https://cdn.jsdelivr.net/').length - 1, file)
+		found.push(...here)
+	}
+	const expected = [
+		['docsify', 'dist/themes/core.min.css'],
+		['docsify', 'dist/docsify.min.js'],
+		['docsify', 'dist/plugins/search.min.js'],
+		['mermaid', 'dist/mermaid.min.js'],
+	].map(([name, path]) => ({
+		url: cdn(name) + path,
+		integrity:
+			'sha384-' +
+			createHash('sha384')
+				.update(read(`node_modules/${name}/${path}`))
+				.digest('base64'),
+	}))
+	assert.deepEqual(found, expected)
+
+	// The worker and the page keep exactly these packages, at an exact version, and by the same rule.
+	const rule = file => /const VERSIONED =\s*(\/.+\/)\n/.exec(read(file).toString())[1]
+	assert.equal(rule('sw.js'), rule('src/pwa.js'))
+	const versioned = new RegExp(rule('sw.js').slice(1, -1))
+	for (const url of [...Object.values(map.imports), ...expected.map(each => each.url)]) assert.match(url, versioned)
+	assert.doesNotMatch('https://cdn.jsdelivr.net/npm/three@latest/build/three.module.js', versioned)
+	assert.doesNotMatch('https://cdn.jsdelivr.net/npm/other@1.0.0/index.js', versioned)
 })

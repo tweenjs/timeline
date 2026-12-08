@@ -23,12 +23,30 @@
 				if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
 			} catch (error) {}
 		</script>
+		<!--
+			What the editor reads from the jsDelivr CDN, a third party, and only when it is wanted: three.js once a
+			layer is a 3D scene, the Lezer grammar once the code panel has code to colour. Each is one exact version,
+			the one of the devDependency (test/model.test.mjs checks it). The editor's script asks for them by these
+			names (src/scene3d/run.js, src/highlight/lezer.js), and so do their own files. Nothing else needs the network.
+		-->
+		<script type="importmap">
+			{
+				"imports": {
+					"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+					"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+					"@lezer/common": "https://cdn.jsdelivr.net/npm/@lezer/common@1.5.7/dist/index.js",
+					"@lezer/lr": "https://cdn.jsdelivr.net/npm/@lezer/lr@1.4.13/dist/index.js",
+					"@lezer/highlight": "https://cdn.jsdelivr.net/npm/@lezer/highlight@1.2.5/dist/index.js",
+					"@lezer/javascript": "https://cdn.jsdelivr.net/npm/@lezer/javascript@1.5.7/dist/index.js"
+				}
+			}
+		</script>
 		<title>tween.js timeline editor</title>
 		<link rel="stylesheet" href="./src/styles.css" />
 	</head>
 	<body>
 		<div id="root"></div>
-		<!-- The editor in one classic script (`bun run build`, from src/main.js): a page opened as a file cannot load modules. -->
+		<!-- The editor in one classic script (`bun run build`, from src/main.js): a page opened as a file cannot load module files of its own. -->
 		<script src="./dist/editor.js"></script>
 	</body>
 </html>

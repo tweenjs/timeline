@@ -14,7 +14,7 @@ There are two ways to get one:
 <figure><img src="img/template-black-hole.png" alt="Example black hole scene on the stage: a glowing accretion disk around a black disc, with a ringed planet." loading="lazy"><figcaption>Example black hole scene: one layer, drawn by about 1,300 lines of three.js code.</figcaption></figure>
 
 > [!NOTE]
-> three.js is big, so it is loaded only when a timeline has a `three` layer. The first time may take a moment.
+> three.js is big, so it is loaded only when a timeline has a `three` layer. The first time may take a moment. It is loaded from the jsDelivr CDN (`cdn.jsdelivr.net`, a third party), at a fixed version, and not from the editor's own site: with no network the layer says that three.js could not be loaded, and the rest of the editor works.
 
 ## What the code looks like
 

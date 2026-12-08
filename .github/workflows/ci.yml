@@ -53,8 +53,6 @@ jobs:
         run: bun run typecheck
       - name: Model tests
         run: bun run test-model
-      - name: Vendor the docs dependencies
-        run: bun run vendor:docs
       # The version this commit is released as (the `release` job tags it, beside
       # the deploy), found the same way: or, when its commits make no release,
       # the version of the last one.
@@ -97,8 +95,9 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: bun run vendor:docs
       - run: bun run test-web
+      # The browser reads three.js and the Lezer grammar from cdn.jsdelivr.net, as the
+      # editor does: these tests need that host to be reachable.
       - run: bun run test-e2e
       - name: Keep the report of a failure
         if: failure()

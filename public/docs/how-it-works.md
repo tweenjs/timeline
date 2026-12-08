@@ -81,7 +81,7 @@ Playback does as little per frame as it can:
 - **The playhead is not reactive state.** The Player advances it and calls listeners. No framework computation re-runs while playing; the views write to the DOM themselves.
 - **Only `transform` and `opacity`.** Each layer gets one `transform` and one `opacity` write per frame (skipped when unchanged), and so does the playhead. Those are composited by the browser: nothing is laid out or painted again. Moving parts have `will-change`, and panels are isolated with `contain`.
 - **Text and fields are slower.** The time readout and the value fields update at most 30 times a second while playing.
-- **Only visible code is coloured.** Syntax highlighting (Lezer's JavaScript grammar, loaded on demand) tokenizes the whole text once, but only the lines in view, and a screenful around them, are given colours: a document of 100 KB of code does not cost a frame.
+- **Only visible code is coloured.** Syntax highlighting (Lezer's JavaScript grammar, loaded on demand from a CDN: see [What needs the network](how-it-works?id=what-needs-the-network)) tokenizes the whole text once, but only the lines in view, and a screenful around them, are given colours: a document of 100 KB of code does not cost a frame.
 
 ## Undo, storage and sharing
 
@@ -91,4 +91,17 @@ Playback does as little per frame as it can:
 
 ## Three.js scenes
 
-A layer with the shape `three` is drawn by a function in your code, with real `import`s of three.js at the top of the file. Reading the code never needs three.js: the function is only _defined_, and its source is kept. When the layer is drawn, a separate chunk (`scene3d/run`, loaded on demand) supplies three.js and runs the function on a canvas that exists only while the layer does. See [Three.js scenes](guide-three).
+A layer with the shape `three` is drawn by a function in your code, with real `import`s of three.js at the top of the file. Reading the code never needs three.js: the function is only _defined_, and its source is kept. When the layer is drawn, the editor loads three.js on demand (`scene3d/run`) and runs the function on a canvas that exists only while the layer does. See [Three.js scenes](guide-three).
+
+## What needs the network
+
+The editor is one script, and it starts and works with no network, also when its page is opened as a file. Two libraries are not in that script, and are not served by the editor's own site either. They are loaded when they are first wanted from the [jsDelivr](https://www.jsdelivr.com/) CDN (`cdn.jsdelivr.net`), which is a third party, each at one exact version:
+
+| Library                       | Loaded when                             | Without the network                                            |
+| ----------------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| three.js and its addons       | a timeline has a `three` layer          | the layer says that three.js could not be loaded               |
+| Lezer, the JavaScript grammar | the code panel first has code to colour | the code is plain text, and everything else in the panel works |
+
+Such a request carries nothing of your document: it is the address of a file. A timeline with no `three` layer never asks for three.js. The installed app keeps these files once they were read ([Install it](ref-touch?id=install-it)).
+
+These docs are a third case: the page reads [Docsify](https://docsify.js.org), which shows it, and [Mermaid](https://mermaid.js.org), which draws its diagrams, from the same CDN. Without the network the docs do not open (unless the installed app has kept them), and a diagram shows its source instead.

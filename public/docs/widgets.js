@@ -3,7 +3,7 @@
  * Copy and "Open in editor" on code, and the interactive examples.
  *
  * Markup in the markdown pages:
- *   ```mermaid … ```            a diagram, drawn by Mermaid (vendor/mermaid.min.js)
+ *   ```mermaid … ```            a diagram, drawn by Mermaid (read from a CDN: see MERMAID)
  *   ```js … ```                 code; a whole timeline (it has `export const timeline`) also gets Open in editor
  *   <div data-easing="x1 y1 x2 y2" data-editable data-title="…"></div>   a cubic-bezier you can drag
  *   <div data-editor="timeline" data-width="1200" data-height="360" …></div>   the real editor, or a part of it (see editorDemo)
@@ -543,18 +543,29 @@
 	}
 
 	// ----- Diagrams: a ```mermaid block is drawn by Mermaid (https://mermaid.js.org). -----
-	// Mermaid is large, so it is read only by a page that has a diagram, and once.
+	// Mermaid is large, so it is read only by a page that has a diagram, and once. It is not
+	// served by this project: it is read from the jsDelivr CDN, a third party, at the exact
+	// version of the `mermaid` devDependency (test/model.test.mjs checks it, and the `integrity`).
+	// Without the network a diagram shows its source instead.
+	var MERMAID = {
+		src: 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js',
+		integrity: 'sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO',
+		crossorigin: 'anonymous',
+	}
 	var mermaidReady = null
 	var diagramCount = 0
 	function loadMermaid() {
 		if (!mermaidReady)
 			mermaidReady = new Promise(function (resolve, reject) {
-				var script = el('script', {src: 'vendor/mermaid.min.js'})
+				var script = el('script', MERMAID)
 				script.onload = function () {
 					if (window.mermaid) resolve(window.mermaid)
 					else reject(new Error('Mermaid did not load.'))
 				}
 				script.onerror = function () {
+					// The next diagram asks again: the network may be back by then.
+					mermaidReady = null
+					script.remove()
 					reject(new Error('Mermaid did not load.'))
 				}
 				document.head.append(script)

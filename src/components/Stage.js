@@ -34,9 +34,11 @@ const written = new WeakMap()
 
 /**
  * The three.js scenes on the stage, by canvas. A scene is the layer's own code
- * (see model/scenes.js): scene3d/run.js runs it. That module, and three.js with
- * it, is only loaded once a document has such a layer.
- * @typedef {{layer: number, view?: SceneView, failed?: boolean}} Scene3d
+ * (see model/scenes.js): scene3d/run.js runs it, with three.js, which is read
+ * from a CDN once a document has such a layer. A canvas whose scene has drawn a
+ * frame says so (`data-drawn`), and one whose scene stopped has the reason over
+ * its layer: three.js that could not be read is such a reason.
+ * @typedef {{layer: number, view?: SceneView, failed?: boolean, drawn?: boolean}} Scene3d
  */
 const scenes = new Map()
 
@@ -53,9 +55,11 @@ function mountScene(canvas, layer, code) {
 	const scene = {layer}
 	scenes.set(canvas, scene)
 	import('../scene3d/run.js')
-		.then(({mountScene}) => {
-			if (!scenes.has(canvas)) return
-			scene.view = mountScene(canvas, code)
+		.then(({mountScene}) => mountScene(canvas, code))
+		.then(view => {
+			// The layer left the stage while three.js was loading.
+			if (scenes.get(canvas) !== scene) return void view.dispose?.()
+			scene.view = view
 			player.emit(true)
 		})
 		.catch(error => fail(canvas, scene, error))
@@ -338,6 +342,10 @@ export class TimelineStage extends Base {
 						rotation: value('rotation'),
 						opacity: value('opacity'),
 					})
+					if (!scene.drawn) {
+						scene.drawn = true
+						canvas.dataset.drawn = ''
+					}
 				} catch (error) {
 					fail(canvas, scene, error)
 				}

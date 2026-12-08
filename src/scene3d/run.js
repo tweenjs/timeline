@@ -1,11 +1,3 @@
-import * as THREE from 'three'
-import * as RoundedBoxGeometry from 'three/addons/geometries/RoundedBoxGeometry.js'
-import * as EffectComposer from 'three/addons/postprocessing/EffectComposer.js'
-import * as OutputPass from 'three/addons/postprocessing/OutputPass.js'
-import * as Pass from 'three/addons/postprocessing/Pass.js'
-import * as RenderPass from 'three/addons/postprocessing/RenderPass.js'
-import * as ShaderPass from 'three/addons/postprocessing/ShaderPass.js'
-import * as UnrealBloomPass from 'three/addons/postprocessing/UnrealBloomPass.js'
 /** @typedef {import('../model/scenes.js').SceneCode} SceneCode */
 
 /**
@@ -13,18 +5,24 @@ import * as UnrealBloomPass from 'three/addons/postprocessing/UnrealBloomPass.js
  *
  * A scene's imports are resolved here rather than by the browser, because the
  * code is text in the editor, not a file. These are the modules it can import.
- * This file is only loaded once a document has a three.js layer.
+ *
+ * three.js is not in the editor's bundle: it is read from the jsDelivr CDN, a
+ * third party, when a scene asks for it. The names below are given their
+ * addresses, at one exact version, by the import map of index.html, which the
+ * files of three.js themselves need as well: an addon imports `three` by that
+ * name. Only what a scene imports is read, and only once a document has a
+ * three.js layer.
+ * @type {Object<string, () => Promise<Object<string, unknown>>>}
  */
-/** @type {Object<string, Object<string, unknown>>} */
 const MODULES = {
-	three: THREE,
-	'three/addons/geometries/RoundedBoxGeometry.js': RoundedBoxGeometry,
-	'three/addons/postprocessing/EffectComposer.js': EffectComposer,
-	'three/addons/postprocessing/OutputPass.js': OutputPass,
-	'three/addons/postprocessing/Pass.js': Pass,
-	'three/addons/postprocessing/RenderPass.js': RenderPass,
-	'three/addons/postprocessing/ShaderPass.js': ShaderPass,
-	'three/addons/postprocessing/UnrealBloomPass.js': UnrealBloomPass,
+	three: () => import('three'),
+	'three/addons/geometries/RoundedBoxGeometry.js': () => import('three/addons/geometries/RoundedBoxGeometry.js'),
+	'three/addons/postprocessing/EffectComposer.js': () => import('three/addons/postprocessing/EffectComposer.js'),
+	'three/addons/postprocessing/OutputPass.js': () => import('three/addons/postprocessing/OutputPass.js'),
+	'three/addons/postprocessing/Pass.js': () => import('three/addons/postprocessing/Pass.js'),
+	'three/addons/postprocessing/RenderPass.js': () => import('three/addons/postprocessing/RenderPass.js'),
+	'three/addons/postprocessing/ShaderPass.js': () => import('three/addons/postprocessing/ShaderPass.js'),
+	'three/addons/postprocessing/UnrealBloomPass.js': () => import('three/addons/postprocessing/UnrealBloomPass.js'),
 }
 
 /**
@@ -51,15 +49,24 @@ const MODULES = {
 /**
  * The names an import statement brings in, with what they are.
  * @param {string} statement
- * @returns {Array<[string, unknown]>}
+ * @returns {Promise<Array<[string, unknown]>>}
  */
-function bindings(statement) {
+async function bindings(statement) {
 	const match = statement.match(/^import\s+([\s\S]+?)\s+from\s*['"]([^'"]+)['"]$/)
 	if (!match) throw new Error('This import cannot be read: ' + statement)
 	const path = match[2].replace(/^three\/examples\/jsm\//, 'three/addons/')
-	const module = MODULES[path]
-	if (!module) {
+	if (!Object.hasOwn(MODULES, path)) {
 		throw new Error(`'${match[2]}' cannot be imported in the editor. It has: ${Object.keys(MODULES).join(', ')}.`)
+	}
+	/** @type {Object<string, unknown>} */
+	let module
+	try {
+		module = await MODULES[path]()
+	} catch (error) {
+		// No network, or the CDN does not answer: the rest of the editor does not need it.
+		throw new Error(`'${match[2]}' could not be loaded from cdn.jsdelivr.net: three.js needs the network.`, {
+			cause: error,
+		})
 	}
 
 	/** @type {Array<[string, unknown]>} */
@@ -86,13 +93,14 @@ function bindings(statement) {
 }
 
 /**
- * Builds the scene on a canvas. Throws what the scene's code throws.
+ * Builds the scene on a canvas, once three.js is there. Throws what the scene's
+ * code throws, and what says that three.js could not be loaded.
  * @param {HTMLCanvasElement} canvas
  * @param {SceneCode} scene
- * @returns {SceneView}
+ * @returns {Promise<SceneView>}
  */
-export function mountScene(canvas, scene) {
-	const scope = scene.imports.flatMap(bindings)
+export async function mountScene(canvas, scene) {
+	const scope = (await Promise.all(scene.imports.map(bindings))).flat()
 	const make = new Function(...scope.map(([name]) => name), `'use strict'\nreturn (${scene.source}\n)`)(
 		...scope.map(([, value]) => value),
 	)

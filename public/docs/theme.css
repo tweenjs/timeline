@@ -1,5 +1,5 @@
 /*
- * The look of the docs: Docsify's own theme (vendor/core.min.css), on the
+ * The look of the docs: Docsify's own theme (core.min.css, from the CDN), on the
  * editor's two themes (Radix slate and indigo) and the same choice of them.
  * widgets.js sets `data-theme` on <html> from the editor's setting or the system.
  */

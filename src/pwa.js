@@ -1,11 +1,19 @@
 /**
  * The editor as an installed app: the service worker (sw.js) that keeps its
- * files for use offline, and the browser's offer to install it.
+ * files for use offline, and the browser's offer to install it. The libraries
+ * that are read from a CDN (the import map in index.html) are kept with them.
  *
  * Not inside another page (embed.js), and not under a test driver: tests must
  * read the files that are on disk.
  */
 import {embedded} from './embed.js'
+
+/**
+ * A file of one of the libraries that are read from the jsDelivr CDN, at an exact
+ * version: the only files of another origin that are kept (sw.js has the same).
+ */
+const VERSIONED =
+	/^https:\/\/cdn\.jsdelivr\.net\/npm\/(?:three|@lezer\/(?:common|lr|highlight|javascript)|mermaid|docsify)@\d+\.\d+\.\d+\//
 
 /** The browser's install prompt, kept until the user asks for it. @type {any} */
 let prompt = null
@@ -63,9 +71,14 @@ async function register() {
 		// The files this page has loaded were read before the worker could keep them: it keeps them now.
 		const urls = [location.pathname]
 		for (const entry of performance.getEntriesByType('resource')) {
-			if (entry.name.startsWith(location.origin + '/')) urls.push(entry.name)
+			if (entry.name.startsWith(location.origin + '/') || VERSIONED.test(entry.name)) urls.push(entry.name)
 		}
 		registration.active?.postMessage({type: 'keep', urls})
+		// A file of a library that was still on its way at that moment is kept when it has arrived.
+		new PerformanceObserver(list => {
+			const late = list.getEntries().flatMap(entry => (VERSIONED.test(entry.name) ? [entry.name] : []))
+			if (late.length) registration.active?.postMessage({type: 'keep', urls: late})
+		}).observe({type: 'resource'})
 	} catch (error) {
 		// No worker (a private window, an insecure address): the editor works, online.
 		console.warn('The editor could not be kept for offline use.', error)
