@@ -4,25 +4,20 @@ The editor has one idea at its centre: an animation is **a document**, and the T
 
 ## One document, three views
 
-```text
-        you drag, type, click                        you type code
-               |                                           |
-               v                                           v
-        +--------------+     generateCode(doc)     +----------------+
-        |  Timeline /  | ------------------------> |   Code panel   |
-        |  Properties  |                           |  (a textarea)  |
-        |    (Doc)     | <------------------------ |                |
-        +--------------+       parseCode(code)     +----------------+
-          |         |
-          |         |  setDoc(doc): one tween.js Timeline
-          v         v
-     +---------+  +----------------------------------+
-     |  Stage  |  | Player: playhead + frame loop    |
-     | (DOM)   |<-| writes transform + opacity only  |
-     +---------+  +----------------------------------+
+```mermaid
+flowchart TD
+    accTitle: One document, three views
+    accDescr: Editing the timeline or the properties changes the document. generateCode writes the code panel from it, and parseCode reads typed code back into it. The document is given to the player as one tween.js Timeline, and the player writes transform and opacity to the stage.
+    edit(["You drag, type, click"]) --> doc
+    type(["You type code"]) --> code
+    doc["Timeline / Properties<br/>the document (Doc)"] -- "generateCode(doc)" --> code["Code panel<br/>a textarea"]
+    code -- "parseCode(code)" --> doc
+    doc -- "setDoc(doc):<br/>one tween.js Timeline" --> player["Player<br/>playhead + frame loop"]
+    doc -- "layers" --> stage["Stage<br/>DOM"]
+    player -- "writes transform<br/>+ opacity only" --> stage
 ```
 
-Everything left of the arrows is plain data. The code is _generated from_ the document, never the other way round as a source of truth: when you type code it is **read back** into a new document, and the code panel is rewritten from that.
+The document is plain data. The code is _generated from_ the document, never the other way round as a source of truth: when you type code it is **read back** into a new document, and the code panel is rewritten from that.
 
 ## The document
 

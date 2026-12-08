@@ -1,4 +1,7 @@
 import {test, expect, type Page} from '@playwright/test'
+import {readFile} from 'node:fs/promises'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
 
 // Functional checks of the editor (no screenshots): scrubbing, keyframes, the
 // curve tool, the timeline <-> code compiler and every menu.
@@ -38,7 +41,7 @@ test.describe('timeline editor', () => {
 			if (message.type() === 'error' || message.type() === 'warning') found.push(message.text())
 		})
 		page.on('pageerror', error => found.push(String(error)))
-		await page.goto('/')
+		await page.goto('index.html')
 		await expect(page.locator('.row.layer')).toHaveCount(3)
 	})
 
@@ -257,7 +260,7 @@ test.describe('timeline editor', () => {
 
 		// The link is the page's address and the code in base64, which anything can decode.
 		const [address, fragment] = link.split('#')
-		expect(address).toBe(new URL('/', page.url()).href)
+		expect(address).toBe(page.url())
 		expect(fragment).toMatch(/^[A-Za-z0-9_-]+$/)
 		expect(Buffer.from(fragment, 'base64url').toString('utf8')).toBe(code)
 
@@ -340,7 +343,7 @@ test.describe('timeline editor', () => {
 					.replace(/=+$/, '')
 			)
 		})
-		await page.goto('/#t=' + old)
+		await page.goto('index.html#t=' + old)
 		await expect(page.locator('.row.layer')).toHaveCount(1)
 		await expect(page.locator('#code')).toHaveValue(/name: 'Old'/)
 		await expect(page.locator('#code')).toHaveValue(/duration = 1234/)
@@ -384,6 +387,38 @@ test.describe('timeline editor', () => {
 		await expect(page.locator('#dialog')).toContainText('does not compile')
 		await page.locator('#dialog button').click()
 		await expect(page.locator('.row.layer')).toHaveCount(1)
+	})
+
+	test('no web server: the editor and its docs are files that were opened', async ({page}) => {
+		expect(page.url()).toMatch(/^file:.*\/site\/index\.html$/)
+		// The page of the repository itself, with the bundle of `bun run build` beside it.
+		await page.goto(pathToFileURL(resolve('index.html')).href)
+		await expect(page.locator('.row.layer')).toHaveCount(3)
+		// The docs cannot fetch their pages from a file: they have them in a script, and search them.
+		await page.goto('docs/index.html')
+		await expect(page.locator('.markdown-section h1').first()).toContainText('Timeline editor')
+		await expect(page.locator('.open-editor')).toHaveAttribute('href', '../index.html')
+		await page.locator('.search input').fill('keyframe')
+		await expect(page.locator('.results-panel .matching-post').first()).toBeVisible()
+	})
+
+	test('the docs say which release they are, and offer the others', async ({page}) => {
+		const own = JSON.parse(await readFile('site/version.json', 'utf8'))
+		expect(own.version).toMatch(/^\d+\.\d+\.\d+$/)
+		await page.goto('docs/index.html')
+		const version = page.locator('#docs-version')
+		await expect(version).toHaveValue(own.version)
+		await expect(version.locator('option:checked')).toHaveText(`v${own.version} (latest)`)
+	})
+
+	test('the docs draw their diagrams with Mermaid', async ({page}) => {
+		await page.goto('docs/index.html#/how-it-works')
+		// The block of mermaid code is replaced by the drawing: boxes and arrows, not text.
+		const diagram = page.locator('.markdown-section figure.diagram')
+		await expect(diagram.locator('svg')).toBeVisible()
+		await expect(diagram.locator('svg')).toContainText('generateCode(doc)')
+		await expect(diagram).not.toHaveClass(/failed/)
+		await expect(page.locator('.markdown-section pre[data-lang="mermaid"]')).toHaveCount(0)
 	})
 
 	test('Help menu links to the docs page', async ({page}) => {

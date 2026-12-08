@@ -3,6 +3,7 @@
  * Copy and "Open in editor" on code, and the interactive examples.
  *
  * Markup in the markdown pages:
+ *   ```mermaid … ```            a diagram, drawn by Mermaid (vendor/mermaid.min.js)
  *   ```js … ```                 code; a whole timeline (it has `export const timeline`) also gets Open in editor
  *   <div data-easing="x1 y1 x2 y2" data-editable data-title="…"></div>   a cubic-bezier you can drag
  *   <div data-editor="timeline" data-width="1200" data-height="360" …></div>   the real editor, or a part of it (see editorDemo)
@@ -23,7 +24,11 @@
 		return chosen === 'light' || chosen === 'dark' ? chosen : null
 	}
 	function show() {
-		document.documentElement.dataset.theme = theme() || (system.matches ? 'light' : 'dark')
+		var root = document.documentElement
+		var before = root.dataset.theme
+		root.dataset.theme = theme() || (system.matches ? 'light' : 'dark')
+		// Diagrams are drawn in the colours of the theme: they are drawn again in the new ones.
+		if (before && before !== root.dataset.theme) redrawDiagrams()
 	}
 	show()
 	system.addEventListener('change', show)
@@ -38,6 +43,70 @@
 		return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 	}
 	var EDITOR = '../'
+	// Opened as a file, with no web server: a folder is not a page then, and files cannot be fetched.
+	var FILE = location.protocol === 'file:'
+	var EDITOR_PAGE = FILE ? EDITOR + 'index.html' : EDITOR
+
+	// ----- The docs opened as a file. -----
+	// Docsify fetches its pages, and a page that is a file may not fetch its neighbours.
+	// The published docs therefore also hold their pages in a script (pages.js, written by
+	// scripts/assemble-site.mjs), which is loaded here, before Docsify, and only in this case:
+	// what Docsify and these widgets ask for is then answered from it.
+	if (FILE) {
+		document.write('<script src="pages.js"><\/script>')
+		var held = function (url) {
+			var files = window.DOCS_FILES || {}
+			var name = String(url).split(/[?#]/)[0].split('/').pop()
+			return Object.prototype.hasOwnProperty.call(files, name) ? files[name] : null
+		}
+		// As much of XMLHttpRequest as Docsify and its search use.
+		var Request = function () {
+			this.readyState = 0
+			this.status = 0
+			this.statusText = ''
+			this.response = this.responseText = ''
+			this.listeners = {}
+		}
+		Request.prototype = {
+			open: function (method, url) {
+				this.url = url
+			},
+			setRequestHeader: function () {},
+			getResponseHeader: function () {
+				return null
+			},
+			abort: function () {
+				this.aborted = true
+			},
+			addEventListener: function (type, listener) {
+				;(this.listeners[type] = this.listeners[type] || []).push(listener)
+			},
+			send: function () {
+				var request = this
+				setTimeout(function () {
+					if (request.aborted) return
+					var text = held(request.url)
+					request.readyState = 4
+					request.status = text === null ? 404 : 200
+					request.statusText = text === null ? 'Not Found' : 'OK'
+					request.response = request.responseText = text === null ? '' : text
+					var event = {target: request}
+					if (request.onreadystatechange) request.onreadystatechange(event)
+					;['load', 'loadend'].forEach(function (type) {
+						if (request['on' + type]) request['on' + type](event)
+						;(request.listeners[type] || []).forEach(function (listener) {
+							listener(event)
+						})
+					})
+				}, 0)
+			},
+		}
+		window.XMLHttpRequest = Request
+		window.fetch = function (url) {
+			var text = held(url)
+			return Promise.resolve(new Response(text === null ? '' : text, {status: text === null ? 404 : 200}))
+		}
+	}
 
 	function el(tag, attributes, children) {
 		var node = document.createElement(tag)
@@ -385,7 +454,7 @@
 		if (config.code) {
 			var open = el('a', {
 				class: 'button',
-				href: EDITOR + '#' + encodeCode(config.code),
+				href: EDITOR_PAGE + '#' + encodeCode(config.code),
 				target: '_blank',
 				rel: 'noopener',
 				text: 'Open this in the editor',
@@ -473,6 +542,63 @@
 			}).observe(root)
 	}
 
+	// ----- Diagrams: a ```mermaid block is drawn by Mermaid (https://mermaid.js.org). -----
+	// Mermaid is large, so it is read only by a page that has a diagram, and once.
+	var mermaidReady = null
+	var diagramCount = 0
+	function loadMermaid() {
+		if (!mermaidReady)
+			mermaidReady = new Promise(function (resolve, reject) {
+				var script = el('script', {src: 'vendor/mermaid.min.js'})
+				script.onload = function () {
+					if (window.mermaid) resolve(window.mermaid)
+					else reject(new Error('Mermaid did not load.'))
+				}
+				script.onerror = function () {
+					reject(new Error('Mermaid did not load.'))
+				}
+				document.head.append(script)
+			})
+		return mermaidReady
+	}
+	function drawDiagram(figure) {
+		var source = figure.dataset.source
+		return loadMermaid()
+			.then(function (mermaid) {
+				mermaid.initialize({
+					startOnLoad: false,
+					securityLevel: 'strict',
+					theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'neutral',
+					fontFamily: getComputedStyle(document.body).fontFamily,
+				})
+				return mermaid.render('docs-diagram-' + ++diagramCount, source)
+			})
+			.then(function (drawn) {
+				// A page that was left while Mermaid loaded has no figure to fill.
+				if (!figure.isConnected || figure.dataset.source !== source) return
+				figure.innerHTML = drawn.svg
+				figure.classList.remove('loading', 'failed')
+			})
+			.catch(function () {
+				// The source of a diagram can still be read.
+				figure.textContent = ''
+				figure.append(el('pre', {text: source}))
+				figure.classList.remove('loading')
+				figure.classList.add('failed')
+			})
+	}
+	function diagrams() {
+		document.querySelectorAll('.markdown-section pre[data-lang="mermaid"]').forEach(function (pre) {
+			var figure = el('figure', {class: 'diagram loading', text: 'Drawing the diagram…'})
+			figure.dataset.source = pre.textContent.replace(/\n$/, '')
+			pre.replaceWith(figure)
+			drawDiagram(figure)
+		})
+	}
+	function redrawDiagrams() {
+		document.querySelectorAll('.markdown-section figure.diagram').forEach(drawDiagram)
+	}
+
 	// ----- Code: Copy, and open a whole timeline in the editor. -----
 	function examples() {
 		document.querySelectorAll('.markdown-section pre[data-lang]').forEach(function (pre) {
@@ -496,7 +622,12 @@
 			var tools = el('span', {class: 'pre-tools'}, [copy])
 			if (/export const timeline\b/.test(code) && /export const layers\b/.test(code))
 				tools.append(
-					el('a', {href: EDITOR + '#' + encodeCode(code), target: '_blank', rel: 'noopener', text: 'Open in editor'}),
+					el('a', {
+						href: EDITOR_PAGE + '#' + encodeCode(code),
+						target: '_blank',
+						rel: 'noopener',
+						text: 'Open in editor',
+					}),
 				)
 			pre.append(tools)
 		})
@@ -524,8 +655,55 @@
 			} catch (error) {}
 			show()
 		})
-		var editor = el('a', {class: 'open-editor', href: EDITOR, text: 'Open the editor'})
-		sidebar.prepend(el('div', {class: 'docs-tools'}, [editor, select]))
+		var editor = el('a', {class: 'open-editor', href: EDITOR_PAGE, text: 'Open the editor'})
+		var tools = el('div', {class: 'docs-tools'}, [editor, select])
+		sidebar.prepend(tools)
+		versions(tools, select)
+	}
+
+	// ----- The version of these docs, and the way to the docs of the other releases. -----
+	// The published site says which release it is (version.json, beside the editor) and
+	// which releases there are (versions.json, at the root of the site): each release is
+	// kept whole, its docs with its editor, under v/<version>/. Docs that are read from
+	// the repository have neither file, and no version to choose.
+	function versions(tools, before) {
+		function json(url) {
+			return fetch(url).then(function (response) {
+				return response.ok ? response.json() : null
+			})
+		}
+		json(EDITOR + 'version.json')
+			.then(function (own) {
+				if (!own || typeof own.version !== 'string') return
+				var root = EDITOR + (typeof own.root === 'string' ? own.root : './')
+				return json(root + 'versions.json').then(function (all) {
+					var list = all && Array.isArray(all.versions) ? all.versions.filter(isVersion) : []
+					if (list.indexOf(own.version) < 0) list.unshift(own.version)
+					var latest = all && isVersion(all.latest) ? all.latest : list[0]
+					var select = el(
+						'select',
+						{
+							id: 'docs-version',
+							'aria-label': 'Version',
+							title: 'The release these docs, and their editor, belong to.',
+						},
+						list.map(function (version) {
+							return el('option', {value: version, text: 'v' + version + (version === latest ? ' (latest)' : '')})
+						}),
+					)
+					select.value = own.version
+					select.addEventListener('change', function () {
+						// The same page, in the docs of that release.
+						var folder = select.value === latest ? '' : 'v/' + select.value + '/'
+						location.href = root + folder + 'docs/index.html' + location.hash
+					})
+					tools.insertBefore(select, before)
+				})
+			})
+			.catch(function () {})
+	}
+	function isVersion(value) {
+		return typeof value === 'string' && /^\d+\.\d+\.\d+$/.test(value)
 	}
 
 	// ----- The real editor, in the page. -----
@@ -549,7 +727,7 @@
 
 		var frame = el('div', {class: 'frame'}, [el('p', {class: 'loading', text: 'Loading the editor…'})])
 		var reset = el('button', {type: 'button', text: 'Reset', title: 'Start this example again'})
-		var full = el('a', {href: EDITOR + hash, target: '_blank', rel: 'noopener', text: 'Open the full editor'})
+		var full = el('a', {href: EDITOR_PAGE + hash, target: '_blank', rel: 'noopener', text: 'Open the full editor'})
 		root.classList.add('demo', 'embed')
 		root.append(
 			el('header', {}, [
@@ -596,6 +774,8 @@
 	function plugin(hook) {
 		hook.doneEach(function () {
 			chooser()
+			// Before the code blocks get their tools: a diagram is not code to copy.
+			diagrams()
 			examples()
 			document.querySelectorAll('.markdown-section [data-easing]').forEach(function (root) {
 				if (root.dataset.ready) return
