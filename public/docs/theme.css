@@ -366,6 +366,9 @@ figcaption {
 	position: absolute;
 	left: 0;
 	top: 0;
+	/* Docsify gives every frame of a page a margin and the width of its column. */
+	margin: 0;
+	max-width: none;
 	border: 0;
 	transform-origin: 0 0;
 }
