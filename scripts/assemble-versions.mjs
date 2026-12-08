@@ -55,7 +55,9 @@ for (const version of tagged.slice(0, KEEP - versions.length)) {
 		run('git', ['worktree', 'add', '--detach', tree, 'v' + version])
 		const options = {cwd: tree, env: {...process.env, SITE_VERSION: version}}
 		run('bun', ['install', '--frozen-lockfile'], options)
-		run('bun', ['run', 'vendor:docs'], options)
+		// A release from before the docs read Docsify and Mermaid from a CDN copies them from node_modules first.
+		const {scripts = {}} = JSON.parse(await readFile(join(tree, 'package.json'), 'utf8'))
+		if (scripts['vendor:docs']) run('bun', ['run', 'vendor:docs'], options)
 		run('bun', ['run', 'assemble'], options)
 		await keep(version, join(tree, 'site'))
 		versions.push(version)

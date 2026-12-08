@@ -23,7 +23,6 @@
 		"editor"
 	],
 	"scripts": {
-		"vendor:docs": "node scripts/docs-vendor.mjs",
 		"icons": "node scripts/icons.mjs",
 		"templates": "node scripts/pack-templates.mjs",
 		"build": "bun scripts/build.mjs",
