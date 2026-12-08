@@ -1,0 +1,61 @@
+{
+	"format": "tweenjs-timeline-templates",
+	"version": 1,
+	"name": "tween.js timeline templates",
+	"templates": [
+		{
+			"name": "Dot globe",
+			"description": "A sphere of dots on a tilted axis",
+			"file": "code/dot-globe.js",
+			"image": "embeds/dot-globe.png"
+		},
+		{
+			"name": "Double helix",
+			"description": "Two strands turning in depth",
+			"file": "code/double-helix.js",
+			"image": "embeds/double-helix.png"
+		},
+		{
+			"name": "Planet and moons",
+			"description": "Orbits that pass behind and in front",
+			"file": "code/planet-and-moons.js",
+			"image": "embeds/planet-and-moons.png"
+		},
+		{
+			"name": "Card carousel",
+			"description": "A ring of cards, one step at a time",
+			"file": "code/card-carousel.js",
+			"image": "embeds/card-carousel.png"
+		},
+		{
+			"name": "Warp tunnel",
+			"description": "Rings of light in perspective",
+			"file": "code/warp-tunnel.js",
+			"image": "embeds/warp-tunnel.png"
+		},
+		{
+			"name": "Sign-in flow",
+			"description": "A button, a form, a code and a profile",
+			"file": "code/sign-in-flow.js",
+			"image": "embeds/sign-in-flow.png"
+		},
+		{
+			"name": "Launch film",
+			"description": "A prompt, streaming code and the page it makes",
+			"file": "code/launch-film.js",
+			"image": "embeds/launch-film.png"
+		},
+		{
+			"name": "Dashboard",
+			"description": "Numbers that count, bars, a line and a pointer",
+			"file": "code/dashboard.js",
+			"image": "embeds/dashboard.png"
+		},
+		{
+			"name": "Black hole",
+			"description": "three.js: light traced around a hole, with planets",
+			"file": "code/black-hole.js",
+			"image": "embeds/black-hole.png"
+		}
+	]
+}
