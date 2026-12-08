@@ -3,7 +3,7 @@ import {expect, test} from '@playwright/test'
 test('code box: highlighted by the tokenizer, kept in step with the text and the scroll', async ({page}) => {
 	test.setTimeout(60_000)
 	await page.setViewportSize({width: 1500, height: 900})
-	await page.goto('/')
+	await page.goto('index.html')
 	const box = page.locator('#code-box')
 	await expect(box).toHaveClass(/highlighted/)
 

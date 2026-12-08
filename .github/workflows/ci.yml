@@ -1,8 +1,12 @@
 name: CI
 
-# Checks the editor and its docs, assembles the static site, and publishes it to
-# https://tweenjs.github.io/timeline/ from `main`. There is no build step:
-# plain ES modules are served and tested as they are.
+# Checks the editor and its docs, assembles the static site, and from `main`
+# publishes it to https://tweenjs.github.io/timeline/ and makes a release: a
+# version tag and a GitHub release (see the `release` job). There is no build
+# step: plain ES modules are served and tested as they are.
+#
+# Every action and tool is pinned to a full version (<major>.<minor>.<patch>),
+# so a run is the same run tomorrow. Raise them together with the dependencies.
 #
 # Only the default GITHUB_TOKEN is used (no personal access token). That token
 # cannot switch GitHub Pages on, so once, in the repository:
@@ -16,20 +20,32 @@ on:
 permissions:
   contents: read
 
+env:
+  # https://github.com/dalisoft/release-me: finds the next version from the commits.
+  RELEASE_ME_VERSION: 0.12.3
+
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces the run of a pull request. On main every run finishes:
+  # a deploy or a release is not stopped half way.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Static checks and site
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-        # The templates pack is in Git LFS: without this it is a pointer, not the archive.
+      - uses: actions/checkout@v7.0.1
         with:
+          # The templates pack is in Git LFS: without this it is a pointer, not the archive.
           lfs: true
-      - uses: oven-sh/setup-bun@v2
+          # The whole history and the tags: the version is found from them, and
+          # every release is assembled again from its tag.
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - name: Format
         run: bun run lint
@@ -39,10 +55,32 @@ jobs:
         run: bun run test-model
       - name: Vendor the docs dependencies
         run: bun run vendor:docs
+      # The version this commit is released as (the `release` job tags it, beside
+      # the deploy), found the same way: or, when its commits make no release,
+      # the version of the last one.
+      - name: Find the version
+        id: version
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "v$RELEASE_ME_VERSION" https://github.com/dalisoft/release-me.git "$RUNNER_TEMP/release-me"
+          log="$(bash "$RUNNER_TEMP/release-me/release.sh" --dry-run --plugins=git --preset=conventional-commits 2>&1 || true)"
+          printf '%s\n' "$log" | tail -n 20
+          next="$(printf '%s\n' "$log" | sed -n 's/.*Git tag \[v\([0-9]*\.[0-9]*\.[0-9]*\)\].*/\1/p' | tail -n 1)"
+          last="$(git tag --list 'v*' --sort=-v:refname | sed -n 's/^v\([0-9]*\.[0-9]*\.[0-9]*\)$/\1/p' | head -n 1)"
+          echo "version=${next:-${last:-0.0.0}}" >> "$GITHUB_OUTPUT"
+          if [[ -n "$next" ]]; then echo "releasing=true" >> "$GITHUB_OUTPUT"; else echo "releasing=false" >> "$GITHUB_OUTPUT"; fi
       - name: Assemble the site
+        env:
+          SITE_VERSION: ${{ steps.version.outputs.version }}
         run: bun run assemble
+      # The docs of a version run the code of that version: every release is on
+      # the site whole, under v/<version>/, and the docs let the reader choose.
+      - name: Add every release to the site
+        env:
+          SITE_RELEASING: ${{ steps.version.outputs.releasing }}
+        run: bun run assemble:versions
       - name: Upload the site
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: site
 
@@ -50,11 +88,13 @@ jobs:
     name: End-to-end tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         # The templates pack is in Git LFS: without this it is a pointer, not the archive.
         with:
           lfs: true
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
       - run: bun run vendor:docs
@@ -62,7 +102,7 @@ jobs:
       - run: bun run test-e2e
       - name: Keep the report of a failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: playwright-report
           path: |
@@ -83,6 +123,44 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # Fails early, with a message that says what to do, when Pages is off.
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@v6.0.0
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v5.0.1
+
+  # Runs beside the deploy, once the checks and the tests have passed. The
+  # version comes from the commits since the last tag, read as Conventional
+  # Commits, as semantic-release does: fix, perf and revert -> patch, feat and
+  # refactor -> minor, and a breaking change (`type!:` or `BREAKING CHANGE:`)
+  # -> major, or minor while the version is 0.x. Commits that change nothing
+  # for a user (docs, test, chore, ci) make no release.
+  release:
+    name: Release
+    needs: [build, e2e]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      # To push the tag and publish the GitHub release.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # The whole history and the tags: the last release is found from them.
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Release
+        env:
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # Optional, in Settings -> Secrets and variables -> Actions: a GPG key
+          # to sign the tag with. Without it the tag is made unsigned.
+          GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
+          GPG_KEY: ${{ secrets.GPG_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        shell: bash
+        run: |
+          # The tag is made in the name of the committer of the commit it is put on.
+          GIT_USERNAME="$(git log -1 --format=%cn)"
+          GIT_EMAIL="$(git log -1 --format=%ce)"
+          export GIT_USERNAME GIT_EMAIL
+          git clone --depth 1 --branch "v$RELEASE_ME_VERSION" https://github.com/dalisoft/release-me.git "$RUNNER_TEMP/release-me"
+          bash "$RUNNER_TEMP/release-me/release.sh" --plugins=git,github-release --preset=conventional-commits

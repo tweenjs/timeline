@@ -62,6 +62,25 @@ A link can fail in three different places. The editor tells you which, in a dial
 
 <figure class="themed"><img class="light" src="img/broken-link.png" alt="The 'This link is broken' dialog: Link ok, Code ok, Timeline failed with a message about a tween of x at 1200ms, and the code." loading="lazy"><img class="dark" src="img/broken-link-dark.png" alt="The same dialog in the dark theme." loading="lazy"><figcaption>This link got as far as the timeline: its code runs, but one tween animates an object that is not in <code>layers</code>.</figcaption></figure>
 
+The whole way of a link, from the address bar to your timeline:
+
+```mermaid
+flowchart TD
+    accTitle: What happens to a link when it is opened
+    accDescr: The link is checked for base64 text, then the code for well-formed JavaScript. Then the code is shown and you choose. If you open it, the code is run and what it builds is checked. Any check that fails ends in the dialog This link is broken.
+    start(["The page is opened with a link"]) --> link{"Link:<br/>base64 of text?"}
+    link -- yes --> syntax{"Code:<br/>well-formed JavaScript?"}
+    syntax -- yes --> ask["The code is shown:<br/>Open shared timeline"]
+    ask -- Cancel --> same(["Nothing changes"])
+    ask -- Open --> run{"Code:<br/>does it run?"}
+    run -- yes --> shown{"Timeline:<br/>can it be shown?"}
+    shown -- yes --> done(["Your timeline is replaced,<br/>paused at 0 s"])
+    link -- no --> broken["This link is broken"]
+    syntax -- no --> broken
+    run -- no --> broken
+    shown -- no --> broken
+```
+
 ### Link: the link itself is damaged
 
 The text after the `#` is not base64 of text. It was cut when it was pasted, or something was added to it. The message is one of:

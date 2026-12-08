@@ -135,6 +135,7 @@ export async function readPack(bytes) {
 		if (typeof entry.file !== 'string') throw new Error(`${entry.name} names no file.`)
 		const code = files.get(root + entry.file)
 		if (!code) throw new Error(`${entry.name}: ${entry.file} is not in the pack.`)
+		/** @type {PackTemplate['image']} */
 		let image = null
 		if (typeof entry.image === 'string') {
 			const type = IMAGE_TYPES[entry.image.split('.').pop()?.toLowerCase() ?? '']

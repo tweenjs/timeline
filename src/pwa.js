@@ -72,7 +72,10 @@ async function register() {
 	}
 }
 
-if ('serviceWorker' in navigator && !embedded && !navigator.webdriver) {
+// A page that was opened as a file has no worker, and needs none: its files are already on the disk.
+const served = location.protocol === 'http:' || location.protocol === 'https:'
+
+if (served && 'serviceWorker' in navigator && !embedded && !navigator.webdriver) {
 	if (document.readyState === 'complete') void register()
 	else addEventListener('load', () => void register())
 }

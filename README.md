@@ -2,14 +2,14 @@
 
 A small keyframe editor for [tween.js](https://github.com/tweenjs/tween.js), in the spirit of After Effects or
 Premiere: layers, keyframes, a curve tool for custom easings, and a compiler that keeps the timeline and its
-tween.js code in sync in both directions. Built with dependency-free custom elements (declarative `html` templates, no framework, no build step).
+tween.js code in sync in both directions. Built with dependency-free custom elements (declarative `html` templates, no framework). No web server is needed: open `index.html` and it works.
 
 - **Timeline**: layers (rectangle, circle, text) with `x`, `y`, `scale`, `rotation` and `opacity` tracks.
 - **Curve tool**: draw an easing by hand, or start from any built-in tween.js easing.
 - **Timeline ⇄ code**: every edit rewrites the code; typing code updates the timeline.
 - **Menu**: File (create, open, save, share link), Edit (scale time, restack layers), Media, Format (format and check code), Help.
 
-How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. The ready-made timelines are not built in: they come as a templates pack, one `.tar.gz` with `pack.json`, the code of every template (`code/`) and its picture (`embeds/`). The docs' Templates page offers it, **File › Import templates…** reads it, and **File › Export template…** writes a timeline the same way. The pack is made from [`public/docs/templates/src/`](public/docs/templates/src) by `bun run templates`; `.npmignore` and `.dockerignore` leave the docs out of packages and images. Docsify is served from this project (`bun run vendor:docs` copies it from `node_modules`), and the pictures are made by `bun run docs:shots`.
+How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. The ready-made timelines are not built in: they come as a templates pack, one `.tar.gz` with `pack.json`, the code of every template (`code/`) and its picture (`embeds/`). The docs' Templates page offers it, **File › Import templates…** reads it, and **File › Export template…** writes a timeline the same way. The pack is made from [`public/docs/templates/src/`](public/docs/templates/src) by `bun run templates`; `.npmignore` and `.dockerignore` leave the docs out of packages and images. Docsify is served from this project, and so is [Mermaid](https://mermaid.js.org), which draws the diagrams (a ` ```mermaid ` block in a page; no ASCII drawings) (`bun run vendor:docs` copies both from `node_modules`), and the pictures are made by `bun run docs:shots`.
 
 ## Run
 
@@ -21,13 +21,21 @@ Live: <https://tweenjs.github.io/timeline/> (assembled and published from `main`
 
 ```sh
 bun install                     # dependencies (only @tweenjs/tween.js is a runtime one)
-bun run vendor                  # vendor the tween.js runtime into vendor/ (committed)
-bun run dev                     # http://localhost:5173, plain ES modules, no build
+bun run build                   # dist/editor.js: then open index.html, with no web server
+bun run dev                     # the same, built again whenever a file of src/ changes
+bun run assemble                # site/: the editor and its docs, as they are published
 bun run test                    # model tests, browser unit tests, browser tests
 ```
 
-`bun run test-e2e-dev` runs the browser tests against the dev server; the tests fail on any console warning or
-error. The browser tests need Playwright's Chromium (`bunx playwright install chromium`).
+The editor is written as ES modules, and a browser does not load modules from a page that was opened as a
+file. So `bun run build` (Bun's bundler, no other tool) puts them in one classic script, `dist/editor.js`,
+which `index.html` loads: the page then works from a double click as well as from any static host. The docs do
+the same in `site/docs/index.html`: opened as a file, they read their pages from a script instead of fetching
+them. Only the installed app (the service worker, for offline use) needs http(s), as every service worker does.
+
+The browser tests open the assembled `site/` as files, with no server, and fail on any console warning or
+error. They need Playwright's Chromium (`bunx playwright install chromium`). `bun run lint` and
+`bun run format` are Bun's own formatter (`bun fmt`), which reads `.prettierrc.json`.
 
 ## How it is built
 
@@ -41,8 +49,8 @@ src/model/     the document and everything computed from it; plain ES modules, n
   share.js         share links: the code in base64, in the URL fragment
 src/lib/nimble/  the tiny declarative-reactive custom-element setup (vendored from nimble-html)
 src/           the editor as custom elements (state.js, player.js, components/), each with its own ShadowDOM CSS
-vendor/tween/  the tween.js runtime, so the editor runs from any static server with no install step
-test/web/      the same model through Web Test Runner, in a real browser with no build
+scripts/build.mjs  bundles src/main.js into dist/editor.js, the one script index.html loads
+test/web/      the same model through Web Test Runner, in a real browser, from the sources
 ```
 
 ### Smooth playback
@@ -81,6 +89,12 @@ property) is refused with a message.
 with the code in base64 as its fragment (`https://example.org/#aW1wb3J0…`, URL-safe alphabet, readable with
 `atob()`, never sent to a server). Since that code would be run, opening a link shows the code and asks first.
 Links from before this (`#t=…`, the document as deflated JSON) still open, as data validated field by field.
+
+## Releases
+
+Every push to `main` that passes the checks and the tests is published to the site and, beside that, released: [release-me](https://github.com/dalisoft/release-me) reads the commits since the last tag as [Conventional Commits](https://www.conventionalcommits.org), the way semantic-release does, tags the next version and publishes a GitHub release with the changes. `fix`, `perf` and `revert` make a patch, `feat` and `refactor` a minor, and a breaking change (`feat!:`, or `BREAKING CHANGE:` in the body) a major, or a minor while the version is 0.x. Commits such as `docs`, `test`, `chore` and `ci` make no release.
+
+The docs match the release. The build finds the version the same way before it assembles the site, the docs show it in their sidebar, and every release stays on the site whole, its docs with its editor, under `v/<version>/` (`bun run assemble:versions` assembles each one again from its tag, the newest 20). So the docs of `v0.1.0` open, embed and describe the editor of `v0.1.0`. The tag is made in the name of the committer of the commit it is put on.
 
 ## Licence
 

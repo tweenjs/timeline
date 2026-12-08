@@ -23,22 +23,21 @@
 		"editor"
 	],
 	"scripts": {
-		"vendor": "node scripts/vendor-tween.mjs",
 		"vendor:docs": "node scripts/docs-vendor.mjs",
 		"icons": "node scripts/icons.mjs",
 		"templates": "node scripts/pack-templates.mjs",
-		"assemble": "node scripts/assemble-site.mjs",
-		"dev": "five-server . --port=5173 --no-browser",
-		"preview": "node scripts/assemble-site.mjs && five-server site --port=4173 --no-browser",
-		"typecheck": "node --stack-size=4000 node_modules/typescript/lib/tsc.js --noEmit",
+		"build": "bun scripts/build.mjs",
+		"assemble": "bun scripts/build.mjs && node scripts/assemble-site.mjs",
+		"assemble:versions": "node scripts/assemble-versions.mjs",
+		"dev": "bun scripts/build.mjs --watch",
+		"typecheck": "tsc --noEmit",
 		"test": "bun run test-model && bun run test-web && bun run test-e2e",
 		"test-model": "node --test test/model.test.mjs",
 		"test-web": "web-test-runner --config web-test-runner.config.mjs",
-		"test-e2e-dev": "E2E_MODE=dev playwright test",
-		"test-e2e": "playwright test",
-		"lint": "prettier . --check",
-		"format": "prettier . --write",
-		"docs:shots": "playwright test -c scripts/docs-shots/playwright.config.ts"
+		"test-e2e": "bun run assemble && playwright test",
+		"lint": "bun fmt --check",
+		"format": "bun fmt",
+		"docs:shots": "bun run assemble && playwright test -c scripts/docs-shots/playwright.config.ts"
 	},
 	"dependencies": {
 		"@tweenjs/tween.js": "github:tweenjs/tween.js#09f2a635d7021d4f0c6be50a182ebc5be79ee2ba"
@@ -46,16 +45,15 @@
 	"devDependencies": {
 		"@lezer/highlight": "^1.2.5",
 		"@lezer/javascript": "^1.5.7",
-		"@playwright/test": "1.63.0",
-		"@types/node": "^26.6.10",
+		"@playwright/test": "1.65.2",
+		"@types/node": "^26.6.11",
 		"@types/three": "^0.187.0",
-		"@web/test-runner": "^0.20.2",
-		"@web/test-runner-mocha": "^0.4.0",
-		"@web/test-runner-playwright": "^0.11.0",
+		"@web/test-runner": "^1.0.1",
+		"@web/test-runner-mocha": "^1.1.1",
+		"@web/test-runner-playwright": "^1.0.2",
 		"docsify": "^5.1.0",
-		"five-server": "^0.4.4",
-		"prettier": "^3.10.1",
+		"mermaid": "^12.4.1",
 		"three": "^0.187.0",
-		"typescript": "^5.9.0"
+		"typescript": "^7.0.2"
 	}
 }

@@ -73,7 +73,7 @@ const rest = (page: Page) => page.mouse.move(700, 880)
 test.describe('pictures of the editor', () => {
 	test.beforeEach(async ({page}) => {
 		page.on('pageerror', error => console.log('PAGEERROR', String(error)))
-		await page.goto('/')
+		await page.goto('index.html')
 		await expect(page.locator('.row.layer')).toHaveCount(3)
 		await expect(page.locator('#code-status')).toHaveText('In sync')
 		// Wait for the highlighter: its chunk is loaded on the first paint.
@@ -195,7 +195,7 @@ test.describe('pictures of the editor', () => {
 	test('broken-link', async ({page}) => {
 		const stray =
 			"import {Timeline, Tween} from '@tweenjs/tween.js'\n\nexport const layers = [{name: 'Ball', shape: 'circle'}]\nconst other = {x: 0}\n\nexport const timeline = new Timeline()\n\t.add(new Tween(layers[0]).to({x: 300}, 800), 0)\n\t.add(new Tween(other).to({x: 5}, 400), 1200)\n"
-		await page.goto('/#' + Buffer.from(stray, 'utf8').toString('base64url'))
+		await page.goto('index.html#' + Buffer.from(stray, 'utf8').toString('base64url'))
 		await page.locator('#dialog button', {hasText: 'Open'}).click()
 		await expect(page.locator('#dialog li[data-ok="false"]')).toBeVisible()
 		await rest(page)

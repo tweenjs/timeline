@@ -1,7 +1,9 @@
 import {defineConfig, devices} from '@playwright/test'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
 
 // Makes the pictures of the documentation (public/docs/img). Not part of `npm test`:
-// `bun run docs:shots` serves the plain sources with five-server, no build.
+// `bun run docs:shots` assembles the site and opens its files, with no web server.
 export default defineConfig({
 	testDir: '.',
 	testMatch: 'docs-shots.spec.ts',
@@ -9,12 +11,11 @@ export default defineConfig({
 	workers: 1,
 	timeout: 180_000,
 	reporter: 'list',
-	use: {baseURL: 'http://localhost:4173'},
+	use: {baseURL: pathToFileURL(resolve(import.meta.dirname, '../../site')).href + '/'},
 	projects: [
 		{
 			name: 'chromium',
 			use: {...devices['Desktop Chrome'], viewport: {width: 1400, height: 900}, deviceScaleFactor: 2},
 		},
 	],
-	webServer: {command: 'bun run preview', port: 4173, reuseExistingServer: true, cwd: '../..'},
 })

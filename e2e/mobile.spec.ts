@@ -1,9 +1,12 @@
 import {expect, test, type Page} from '@playwright/test'
+import {existsSync} from 'node:fs'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
 
 // A phone and a tablet (src/form.js): no menu bar, the tabs pick the panel, and fingers edit.
 
 async function open(page: Page) {
-	await page.goto('/')
+	await page.goto('index.html')
 	await page.locator('#transport #play').waitFor()
 	// The demo plays when it opens: nothing is edited while it does.
 	if (await page.locator('#pause').isVisible()) await page.locator('#pause').click()
@@ -71,11 +74,11 @@ test.describe('tablet', () => {
 	})
 })
 
-test('can be installed: a manifest and a service worker', async ({page, request}) => {
-	await page.goto('/')
+test('can be installed: a manifest and a service worker', async ({page}) => {
+	await page.goto('index.html')
 	const href = await page.locator('link[rel="manifest"]').getAttribute('href')
-	const manifest = await (await request.get(href!)).json()
+	const manifest = JSON.parse(await readFile(join('site', href!), 'utf8'))
 	expect(manifest.display).toBe('standalone')
-	for (const icon of manifest.icons) expect((await request.get(icon.src)).ok()).toBe(true)
-	expect((await request.get('sw.js')).ok()).toBe(true)
+	for (const icon of manifest.icons) expect(existsSync(join('site', icon.src))).toBe(true)
+	expect(existsSync('site/sw.js')).toBe(true)
 })

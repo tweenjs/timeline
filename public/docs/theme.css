@@ -66,6 +66,7 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	flex-wrap: wrap;
 	padding: 12px 16px 0;
 }
 .docs-tools .open-editor {
@@ -89,6 +90,32 @@
 	background-color: var(--panel);
 	color: var(--color-text);
 	font-size: 13px;
+}
+/* The version sits beside the editor button; the theme keeps to the right. */
+.docs-tools #docs-version {
+	margin-left: 0;
+}
+
+/* A diagram (a mermaid code block), drawn by Mermaid. */
+.markdown-section figure.diagram {
+	margin: 1.5em 0;
+	padding: 16px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--panel);
+	text-align: center;
+	overflow-x: auto;
+}
+.markdown-section figure.diagram svg {
+	max-width: 100%;
+	height: auto;
+}
+.markdown-section figure.diagram.loading {
+	color: var(--muted);
+	font-size: 13px;
+}
+.markdown-section figure.diagram.failed {
+	text-align: left;
 }
 
 .pre-tools {
