@@ -26,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        # The templates pack is in Git LFS: without this it is a pointer, not the archive.
+        with:
+          lfs: true
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Format
@@ -48,6 +51,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        # The templates pack is in Git LFS: without this it is a pointer, not the archive.
+        with:
+          lfs: true
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium

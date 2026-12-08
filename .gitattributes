@@ -1,0 +1,4 @@
+# Archives are kept in Git LFS: the templates pack (public/docs/templates/templates.tar.gz).
+*.tar.gz filter=lfs diff=lfs merge=lfs -text
+*.tgz filter=lfs diff=lfs merge=lfs -text
+*.zip filter=lfs diff=lfs merge=lfs -text
