@@ -8,6 +8,10 @@ name: CI
 # Every action and tool is pinned to a full version (<major>.<minor>.<patch>),
 # so a run is the same run tomorrow. Raise them together with the dependencies.
 #
+# What a run downloads is kept between runs (actions/cache): the packages, until
+# bun.lock changes, and the browser of the tests, until Playwright's version does.
+# A run with nothing kept, or with a cache that was removed, downloads them again.
+#
 # Only the default GITHUB_TOKEN is used (no personal access token). That token
 # cannot switch GitHub Pages on, so once, in the repository:
 #   Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
@@ -23,6 +27,8 @@ permissions:
 env:
   # https://github.com/dalisoft/release-me: finds the next version from the commits.
   RELEASE_ME_VERSION: 0.12.3
+  # Also in the name of the cache of the packages: another Bun starts a new one.
+  BUN_VERSION: 1.4.5
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -45,7 +51,12 @@ jobs:
           fetch-tags: true
       - uses: oven-sh/setup-bun@v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: ${{ env.BUN_VERSION }}
+      # The packages Bun has downloaded: with them `bun install` only links.
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ env.BUN_VERSION }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
       - name: Format
         run: bun run lint
@@ -92,7 +103,12 @@ jobs:
           lfs: true
       - uses: oven-sh/setup-bun@v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: ${{ env.BUN_VERSION }}
+      # The packages Bun has downloaded: with them `bun install` only links.
+      - uses: actions/cache@v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ env.BUN_VERSION }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
       - run: bun run test-web
