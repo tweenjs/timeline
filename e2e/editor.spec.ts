@@ -769,8 +769,9 @@ test.describe('timeline editor', () => {
 		await expect(code(page)).toHaveValue(/^function cubeScene\(canvas\) \{$/m)
 		await expect(code(page)).toHaveValue(/^\tscene: cubeScene,$/m)
 		await expect(page.locator('#code-status')).toHaveText('In sync')
-		await expect(page.locator('canvas.scene3d')).toBeVisible()
-		await expect(page.locator('.shape-layer[data-error]')).toHaveCount(0)
+		// The scene has drawn a frame: three.js was read (from the CDN), and the cube's code ran.
+		await expect(page.locator('canvas.scene3d[data-drawn]')).toBeVisible({timeout: 30_000})
+		await expect(page.locator('[data-error]')).toHaveCount(0)
 
 		// One undo step turns the scene back into a rect.
 		await page.locator('#undo').click()
