@@ -295,6 +295,7 @@ class Template {
 					if (attributeName === 'shadowrootmode') isShadow = true
 					if (attributeName === 'shadowrootclonable') isClonableShadow = true
 
+					/** @type {string | null} */
 					let prefix = null
 
 					// Detect different attribute patterns

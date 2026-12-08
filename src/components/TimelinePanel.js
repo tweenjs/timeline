@@ -465,8 +465,9 @@ export class TimelineTimeline extends Base {
 				playhead.style.transform = rulerHead.style.transform = `translate3d(${x}px, 0, 0)`
 			}
 			// Keep the playhead in view.
-			if (player.playing && (x < this.scrollLeft || x > this.scrollLeft + panelWidth - labelWidth - 20)) {
-				this.scrollLeft = x - 40
+			const panel = /** @type {HTMLElement} */ (this)
+			if (player.playing && (x < panel.scrollLeft || x > panel.scrollLeft + panelWidth - labelWidth - 20)) {
+				panel.scrollLeft = x - 40
 			}
 		})
 		this.unslow = player.onSlow(() => {
@@ -511,9 +512,10 @@ export class TimelineTimeline extends Base {
 		if (next === ui.zoom) return
 		// Where the lanes begin, in the window: after the names, which do not scroll.
 		const origin = this.getBoundingClientRect().left + labelWidth + this.lanePad()
-		const time = (clientX - origin + this.scrollLeft) / ui.zoom
+		const panel = /** @type {HTMLElement} */ (this)
+		const time = (clientX - origin + panel.scrollLeft) / ui.zoom
 		setZoom(next)
-		this.scrollLeft = Math.max(0, time * next - (clientX - origin))
+		panel.scrollLeft = Math.max(0, time * next - (clientX - origin))
 	}
 
 	/** The space before 0s (--pad). */

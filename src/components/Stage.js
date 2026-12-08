@@ -403,6 +403,7 @@ export class TimelineStage extends Base {
 
 	template() {
 		/** Motion path of the selected layer, with a dot per position keyframe. */
+		/** @type {{points: string, dots: number[][]} | null} */
 		let path = null
 		if (ui.showPath) {
 			const index = ui.layer
