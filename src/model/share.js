@@ -48,9 +48,13 @@ export function decodeCode(text) {
 	}
 }
 
-/** @param {string} code @returns {string} */
+/**
+ * The page's address, whatever it is (a site, or a file that was opened), with the code after the `#`.
+ * @param {string} code
+ * @returns {string}
+ */
 export function shareUrl(code) {
-	return location.origin + location.pathname + location.search + '#' + encodeCode(code)
+	return location.href.split('#')[0] + '#' + encodeCode(code)
 }
 
 const LIMIT = 2_000_000 // bytes of JSON

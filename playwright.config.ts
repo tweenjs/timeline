@@ -1,9 +1,9 @@
 import {defineConfig, devices} from '@playwright/test'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
 
-// E2E_MODE=dev runs against the dev server; the assembled site is tested otherwise.
-const dev = process.env.E2E_MODE === 'dev'
-const port = dev ? 5173 : 4173
-
+// The assembled site (`bun run assemble`) is tested the way it also has to work:
+// opened as files, with no web server.
 export default defineConfig({
 	testDir: 'e2e',
 	fullyParallel: true,
@@ -11,11 +11,6 @@ export default defineConfig({
 	workers: process.env.CI ? 2 : 4,
 	forbidOnly: !!process.env.CI,
 	reporter: 'list',
-	use: {baseURL: `http://localhost:${port}`, trace: 'retain-on-failure'},
+	use: {baseURL: pathToFileURL(resolve('site')).href + '/', trace: 'retain-on-failure'},
 	projects: [{name: 'chromium', use: {...devices['Desktop Chrome'], viewport: {width: 1400, height: 900}}}],
-	webServer: {
-		command: dev ? 'bun run dev' : 'bun run preview',
-		port,
-		reuseExistingServer: !process.env.CI,
-	},
 })

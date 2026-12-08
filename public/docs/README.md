@@ -35,7 +35,7 @@ It runs in your browser. Nothing is uploaded; a shared link carries the code in 
 
 Five minutes, no setup. The numbered steps use the demo the editor opens with.
 
-1. **Open [the editor](../ ':ignore').** The first time, it opens with a small demo: a _Title_, a _Ball_ and a _Card_, four seconds long. (After that it opens with whatever you were working on: the timeline is saved in your browser as you edit. **Reset demo** at the top brings the demo back.)
+1. **Open [the editor](../index.html ':ignore').** The first time, it opens with a small demo: a _Title_, a _Ball_ and a _Card_, four seconds long. (After that it opens with whatever you were working on: the timeline is saved in your browser as you edit. **Reset demo** at the top brings the demo back.)
 2. **Play it.** Press the **Play** button in the playback bar under the stage, or press <kbd>Space</kbd> (it pauses with <kbd>Space</kbd> too). The playhead sweeps across the ruler. _Loop_ is on, so it starts over at the end.
 3. **Pause, and select a layer.** Click the _Ball_ row in the timeline, or click the circle on the stage. The **Properties** panel shows its name, shape, colour and size, and the stage draws the dashed **path** it travels, with a square at each keyframe.
 4. **Add a keyframe.** Drag the ruler to move the playhead, then click the **◆** next to a property (say `scale`) in the timeline. A diamond appears on that property's row, at the playhead. Change the property's value in the row, and the keyframe changes with it; move the playhead somewhere else and change it again, and you have a second keyframe, and a motion between the two.
@@ -62,11 +62,11 @@ New to the screen? [The window and panels](ref-window) names every part of it.
 
 ## Run it yourself
 
-The editor is a static web app with no build step: plain ES modules, loaded directly. From its folder:
+The editor is a static web app that needs no web server. From its folder:
 
 ```sh
 bun install
-bun run dev        # http://localhost:5173
+bun run assemble   # site/: the editor and these docs
 ```
 
-and these docs are served by the same app at `/docs/index.html`. The project README has the details, including how to run the tests.
+then open `site/index.html` in a browser, as a file. These docs are beside it, at `site/docs/index.html`, and open the same way. The project README has the details, including how to run the tests.

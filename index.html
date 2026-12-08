@@ -28,19 +28,7 @@
 	</head>
 	<body>
 		<div id="root"></div>
-		<script type="importmap">
-			{
-				"imports": {
-					"@tweenjs/tween.js": "./vendor/tween/tween.esm.js",
-					"three": "./node_modules/three/build/three.module.js",
-					"three/addons/": "./node_modules/three/examples/jsm/",
-					"@lezer/common": "./node_modules/@lezer/common/dist/index.js",
-					"@lezer/lr": "./node_modules/@lezer/lr/dist/index.js",
-					"@lezer/highlight": "./node_modules/@lezer/highlight/dist/index.js",
-					"@lezer/javascript": "./node_modules/@lezer/javascript/dist/index.js"
-				}
-			}
-		</script>
-		<script type="module" src="./src/main.js"></script>
+		<!-- The editor in one classic script (`bun run build`, from src/main.js): a page opened as a file cannot load modules. -->
+		<script src="./dist/editor.js"></script>
 	</body>
 </html>
