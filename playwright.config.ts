@@ -7,8 +7,9 @@ import {pathToFileURL} from 'node:url'
 export default defineConfig({
 	testDir: 'e2e',
 	fullyParallel: true,
-	// Software-drawn WebGL and the timing checks of playback are flaky under a crowd of browsers.
-	workers: process.env.CI ? 2 : 4,
+	// Software-drawn WebGL and the timing checks of playback are flaky under a crowd of browsers:
+	// one browser for each of the four processors of a runner, and no more.
+	workers: 4,
 	forbidOnly: !!process.env.CI,
 	reporter: 'list',
 	use: {baseURL: pathToFileURL(resolve('site')).href + '/', trace: 'retain-on-failure'},
