@@ -9,6 +9,7 @@ import './components/CurveEditor.js'
 import './components/Tabs.js'
 import './layout.js'
 import './pwa.js'
+import {embedView} from './embed.js'
 import {getForm, getPanel, onForm} from './form.js'
 import {onKeyDown, openSharedLink, start, subscribe, ui} from './state.js'
 
@@ -68,6 +69,12 @@ function mirrorForm() {
 	for (const host of app.children) {
 		if (form) host.setAttribute('data-form', form)
 		else host.removeAttribute('data-form')
+	}
+	// The curve tool on its own (embed.js) is as narrow as a phone: its transport takes that form.
+	if (embedView === 'curve') {
+		const transport = app.querySelector('#transport')
+		transport?.setAttribute('data-form', 'phone')
+		transport?.setAttribute('data-embed', 'curve')
 	}
 }
 onForm(mirrorForm)

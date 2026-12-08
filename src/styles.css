@@ -299,6 +299,7 @@ html[data-embed]:not([data-embed='window']) #app {
 }
 html[data-embed='stage'] #app > :not(#stage),
 html[data-embed='properties'] #app > :not(#inspector),
+html[data-embed='curve'] #app > :not(#inspector, #transport),
 html[data-embed='code'] #app > :not(#code-panel),
 html[data-embed='transport'] #app > :not(#transport),
 html[data-embed='timeline'] #app > :not(#transport, #timeline),
@@ -307,6 +308,7 @@ html[data-embed='menu'] #app > :not(#menu) {
 }
 html[data-embed='stage'] #stage,
 html[data-embed='properties'] #inspector,
+html[data-embed='curve'] #inspector,
 html[data-embed='code'] #code-panel,
 html[data-embed='timeline'] #timeline {
 	flex: 1;
@@ -315,11 +317,16 @@ html[data-embed='timeline'] #timeline {
 html[data-embed='timeline'] #app {
 	gap: 0;
 }
+html[data-embed='curve'] #transport,
 html[data-embed='transport'] #transport {
 	height: var(--space-8);
 	padding-bottom: 0;
 	border-radius: var(--radius-4);
 	clip-path: none;
+}
+/* As wide as the keyframe fields above it. */
+html[data-embed='curve'] #transport {
+	align-self: stretch;
 }
 html[data-embed='menu'] #menu {
 	position: static;

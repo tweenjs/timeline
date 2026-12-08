@@ -1,4 +1,5 @@
 import {curvePresets, easingFunction, easingNames, fitCurveNodes} from '../model/curveTools.js'
+import {embedView} from '../embed.js'
 import {CUBE} from '../model/scenes.js'
 import {RADIUS, SHAPES, presetEase} from '../model/types.js'
 import {
@@ -370,6 +371,9 @@ button {
 }
 `
 
+/** The curve tool on its own in another page (embed.js): the keyframe fields without the layer's. */
+const curveOnly = embedView === 'curve'
+
 export class TimelineInspector extends Base {
 	connectedCallback() {
 		this.unsubscribeStore = subscribe(() => this.update())
@@ -397,11 +401,13 @@ export class TimelineInspector extends Base {
 				}
 				${inspectorCss}
 			</style>
-			<header class="tabs"><span class="tab">Properties</span></header>
+			${curveOnly ? '' : html`<header class="tabs"><span class="tab">Properties</span></header>`}
 			${
 				layer
 					? html`
-							<fieldset class="lock" ?disabled=${ui.playing}>${layerFields({layer})} ${keyframeFields()}</fieldset>
+							<fieldset class="lock" ?disabled=${ui.playing}>
+								${curveOnly ? '' : layerFields({layer})} ${keyframeFields()}
+							</fieldset>
 						`
 					: html`<p class="hint">
 							${doc.layers.length ? 'Nothing is selected. Click a layer to select it.' : 'Add a layer to start animating.'}
