@@ -191,6 +191,59 @@ test.describe('timeline editor', () => {
 		await expect(page.locator('.row.layer')).toHaveCount(0)
 	})
 
+	test('File menu: a templates pack is imported, and a template of it opens', async ({page}) => {
+		const choosing = page.waitForEvent('filechooser')
+		await page.locator('.menu-title', {hasText: 'File'}).click()
+		await page.locator('.menu-items:popover-open [data-action="templates"]').click()
+		await (await choosing).setFiles('public/docs/templates/templates.tar.gz')
+		// The pack is listed with its pictures: nothing has changed yet.
+		await expect(page.locator('#dialog h2')).toHaveText('tween.js timeline templates')
+		await expect(page.locator('#dialog .template')).toHaveCount(9)
+		await expect(page.locator('.row.layer')).toHaveCount(3)
+
+		await page.locator('#dialog .template', {hasText: 'Double helix'}).click()
+		await expect(page.locator('#dialog')).not.toBeVisible()
+		await expect(page.locator('.row.layer')).toHaveCount(42)
+		await expect(page.locator('#toast')).toContainText('Double helix')
+		await page.locator('#undo').click()
+		await expect(page.locator('.row.layer')).toHaveCount(3)
+
+		// The pack stays loaded: the item lists it again, without a file.
+		await page.locator('.menu-title', {hasText: 'File'}).click()
+		await page.locator('.menu-items:popover-open [data-action="templates"]').click()
+		await expect(page.locator('#dialog .template')).toHaveCount(9)
+	})
+
+	test('File menu: a timeline is exported as a pack, which imports again', async ({page}) => {
+		await page.locator('.menu-title', {hasText: 'File'}).click()
+		await page.locator('.menu-items:popover-open [data-action="template-export"]').click()
+		await page.locator('#dialog input[name="name"]').fill('My bounce')
+		const downloading = page.waitForEvent('download')
+		await page.locator('#dialog button', {hasText: 'Export'}).click()
+		const download = await downloading
+		expect(download.suggestedFilename()).toBe('my-bounce.tar.gz')
+
+		const choosing = page.waitForEvent('filechooser')
+		await page.locator('.menu-title', {hasText: 'File'}).click()
+		await page.locator('.menu-items:popover-open [data-action="templates"]').click()
+		await (await choosing).setFiles(await download.path())
+		await expect(page.locator('#dialog .template')).toHaveCount(1)
+		await page.locator('#dialog .template', {hasText: 'My bounce'}).click()
+		await expect(page.locator('.row.layer')).toHaveCount(3)
+	})
+
+	test('File menu: a file that is not a templates pack is refused, with the reason', async ({page}) => {
+		const choosing = page.waitForEvent('filechooser')
+		await page.locator('.menu-title', {hasText: 'File'}).click()
+		await page.locator('.menu-items:popover-open [data-action="templates"]').click()
+		await (
+			await choosing
+		).setFiles({name: 'notes.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('not a pack')})
+		await expect(page.locator('#dialog')).toContainText('cannot be read')
+		await expect(page.locator('#dialog')).toContainText('not a .tar.gz file')
+		await expect(page.locator('.row.layer')).toHaveCount(3)
+	})
+
 	test('File menu: share makes a link of the code in base64, that reopens the timeline', async ({page, context}) => {
 		// Edit something first, so the link is not just the demo. The comment is not ASCII, and stays.
 		await editCode(page, '.to({x: 550}, 2400), 0)', '.to({x: 333}, 1000), 0) // détour ✓')

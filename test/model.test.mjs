@@ -1,12 +1,14 @@
 // Model tests: the compiler and the demo document, without a browser.
 // Run with `bun run test-model`. Plain ES modules, no build.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {generateCode, parseCode, normalizeDoc} from '../src/model/compiler.js'
 import {demo} from '../src/model/demo.js'
 import {fitCurveNodes, nodesToPath, pathToNodes, easingByName, curvePresets} from '../src/model/curveTools.js'
 import {curveEasing, cubicBezier} from '../src/model/easingCurve.js'
 import {encodeDoc, decodeDoc, encodeCode, decodeCode} from '../src/model/share.js'
+import {readPack, tarGz, writePack} from '../src/model/pack.js'
 
 const all = {Demo: demo}
 
@@ -53,6 +55,80 @@ for (const [name, make] of Object.entries(all)) {
 		assert.equal(tracks(back), tracks(normalizeDoc(doc)))
 	})
 }
+
+const templates = new URL('../public/docs/templates/', import.meta.url)
+const packFile = name => new Uint8Array(readFileSync(new URL(name, templates)))
+
+test('the templates pack holds the nine templates, and each opens as it is', async () => {
+	const manifest = JSON.parse(readFileSync(new URL('src/pack.json', templates), 'utf8'))
+	const pack = await readPack(packFile('templates.tar.gz'))
+	assert.equal(pack.name, manifest.name)
+	assert.equal(pack.templates.length, 9)
+	for (const [index, template] of pack.templates.entries()) {
+		const entry = manifest.templates[index]
+		assert.equal(template.name, entry.name)
+		assert.match(entry.file, /^code\/[a-z-]+\.js$/)
+		assert.match(entry.image, /^embeds\/[a-z-]+\.png$/)
+		// The pack is up to date with its sources (`bun run templates` makes it).
+		assert.equal(template.code, readFileSync(new URL('src/' + entry.file, templates), 'utf8'), entry.file)
+		assert.deepEqual(template.image, {type: 'image/png', bytes: packFile('src/' + entry.image)}, entry.image)
+		const {doc, warnings} = parseCode(template.code)
+		assert.deepEqual(warnings, [], template.name)
+		assert.ok(doc.layers.length >= 3 && doc.duration >= 3600, template.name)
+	}
+	// Written again, it is the same pack, byte for byte: nothing of the machine or the day is in it.
+	const again = await writePack(pack)
+	assert.deepEqual(await readPack(again), pack)
+	assert.deepEqual(again, await writePack(pack))
+})
+
+test('a pack is written and read back: code in code/, pictures in embeds/', async () => {
+	const pack = {
+		name: 'Mine',
+		templates: [
+			{name: 'Bounce', description: 'A ball', code: generateCode(demo()), image: null},
+			{
+				name: 'Bounce',
+				description: '',
+				code: 'export const layers = []',
+				image: {type: 'image/png', bytes: new Uint8Array([1, 2, 3])},
+			},
+		],
+	}
+	const bytes = await writePack(pack)
+	assert.deepEqual(await readPack(bytes), pack)
+	// A real tar.gz, which other tools read too.
+	const {gunzipSync} = await import('node:zlib')
+	const tar = gunzipSync(bytes).toString('latin1')
+	for (const name of ['pack.json', 'code/bounce.js', 'code/bounce-2.js', 'embeds/bounce-2.png']) {
+		assert.ok(tar.includes(name + '\0'), name)
+	}
+})
+
+test('a pack that cannot be read says why', async () => {
+	const packed = (manifest, files = []) =>
+		tarGz([['pack.json', new TextEncoder().encode(JSON.stringify(manifest))], ...files])
+	const pack = {format: 'tweenjs-timeline-templates', version: 1, templates: [{name: 'A', file: 'code/a.js'}]}
+	const code = new TextEncoder().encode('export const layers = []')
+	await assert.rejects(readPack(code), /not a \.tar\.gz file/)
+	await assert.rejects(readPack(await tarGz([['code/a.js', code]])), /has no pack\.json/)
+	await assert.rejects(readPack(await packed({format: 'other'})), /format is not/)
+	await assert.rejects(readPack(await packed({...pack, version: 2})), /newer editor/)
+	await assert.rejects(readPack(await packed({...pack, templates: []})), /no templates/)
+	await assert.rejects(readPack(await packed(pack)), /A: code\/a\.js is not in the pack/)
+	await assert.rejects(readPack(packFile('templates.tar.gz').slice(0, 5000)), /damaged/)
+	// A picture is optional, and so is a description. A pack may be an archive of a folder.
+	const expected = {
+		name: 'Templates',
+		templates: [{name: 'A', description: '', code: 'export const layers = []', image: null}],
+	}
+	assert.deepEqual(await readPack(await packed(pack, [['code/a.js', code]])), expected)
+	const folder = await tarGz([
+		['mine/pack.json', new TextEncoder().encode(JSON.stringify(pack))],
+		['mine/code/a.js', code],
+	])
+	assert.deepEqual(await readPack(folder), expected)
+})
 
 test('tween.js code may be written freely', () => {
 	const {doc, warnings} = parseCode(`
