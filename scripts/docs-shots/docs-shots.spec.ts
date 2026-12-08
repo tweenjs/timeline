@@ -129,7 +129,6 @@ test.describe('pictures of the editor', () => {
 		await page.locator('#easing').selectOption('Quadratic.InOut')
 		await rest(page)
 		await themed(page, 'properties-keyframe', () => around(page, [page.locator('#inspector')], 0))
-
 	})
 
 	test('timeline and transport', async ({page}) => {
