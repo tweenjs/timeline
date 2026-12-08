@@ -12,14 +12,19 @@
  *
  * Edits reach the `<pre>` as the smallest replacement (`replaceData`); the
  * tokenizer, debounced, catches up after it. Where the Highlight API is missing, or the
- * code is too big, the textarea shows its plain text.
+ * code is too big, the textarea shows its plain text. It also does while the
+ * tokenizer cannot be read: that one comes from a CDN (lezer.js), so with no
+ * network the Code box works as before, without colours.
  */
+import {tokenizer} from './lezer.js'
 /** @typedef {import('./lezer.js').Kind} Kind */
 
 /** More than this is shown plain: tokenizing it would be slower than typing. */
 const LIMIT = 600_000
 /** The wait after the last change before the tokenizer runs again. */
 const DELAY = 60
+/** The wait before the tokenizer is asked for again, after it could not be read. */
+const RETRY = 30_000
 
 /**
  * @typedef {Map<string, unknown> & {set(name: string, value: unknown): void, delete(name: string): void}} Highlights
@@ -58,6 +63,7 @@ export function attachHighlight(area) {
 	/** @type {((text: string) => Array<[number, number, Kind]>) | undefined} */
 	let tokenize
 	let loading = false
+	let retryAt = 0
 	let disposed = false
 	/** @type {Set<string>} */
 	const kinds = new Set()
@@ -74,15 +80,19 @@ export function attachHighlight(area) {
 		if (disposed) return
 		if (shown.length > LIMIT) return clear()
 		if (!tokenize) {
-			if (loading) return
+			if (loading || Date.now() < retryAt) return
 			loading = true
-			import('./lezer.js').then(
-				module => {
-					tokenize = module.tokens
+			tokenizer().then(
+				tokens => {
+					tokenize = tokens
 					loading = false
 					paint()
 				},
-				() => (loading = false),
+				() => {
+					// No network: the text stays plain, and a later change asks again.
+					loading = false
+					retryAt = Date.now() + RETRY
+				},
 			)
 			return
 		}
