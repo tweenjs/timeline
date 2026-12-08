@@ -15,6 +15,9 @@ export const menus = [
 			{action: 'open', label: 'Open…', hint: 'JS timeline · Ctrl+O'},
 			{action: 'save', label: 'Save', hint: 'JS timeline · Ctrl+S'},
 			'separator',
+			{action: 'templates', label: 'Import templates…', hint: '.tar.gz pack'},
+			{action: 'template-export', label: 'Export template…', hint: '.tar.gz pack'},
+			'separator',
 			{action: 'share', label: 'Share…', hint: 'Link'},
 		],
 	},
@@ -52,6 +55,7 @@ export const menus = [
 		items: [
 			{action: 'about', label: 'About'},
 			{href: 'docs/index.html', label: 'Docs', hint: 'How to use'},
+			{href: 'docs/index.html#/ref-templates', label: 'Templates', hint: 'Get the pack'},
 		],
 	},
 ]
