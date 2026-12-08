@@ -14,7 +14,12 @@ await cp('sw.js', 'site/sw.js')
 await cp('src', 'site/src', {recursive: true})
 await cp('vendor', 'site/vendor', {recursive: true})
 // public/ is the site's root files: the docs are at docs/ (Help > Docs).
-await cp('public', 'site', {recursive: true})
+// The templates are published as a pack only (docs/templates/templates.tar.gz):
+// its sources, the loose files the pack is made from, stay in the repository.
+await cp('public', 'site', {
+	recursive: true,
+	filter: from => !from.replaceAll('\\', '/').endsWith('docs/templates/src'),
+})
 await cp('LICENSE', 'site/LICENSE')
 
 // What the import map points at: the three.js runtime and the Lezer grammars.

@@ -5,8 +5,18 @@
  * The network comes first, always: the editor is plain files with no build
  * step and no versions in their names, so a kept file is only used when the
  * network does not answer. Nothing has to be released for a change to show.
+ *
+ * "The network" must mean the server, not the browser's own HTTP cache: the
+ * host lets a file be reused for ten minutes (`max-age=600`), each file from
+ * the moment it was read. After a release that showed the old editor, or the
+ * new page with some old modules. So every request asks the server whether
+ * the file changed (`cache: 'no-cache'`: an answer of "not modified" costs a
+ * few bytes), and the editor is the one that is published, as a whole.
  */
 const CACHE = 'tweenjs-timeline-editor-v1'
+
+/** Asks the server, even when the browser holds a copy it would still trust. @param {RequestInfo} request */
+const fresh = request => fetch(request, {cache: 'no-cache'})
 
 self.addEventListener('install', () => self.skipWaiting())
 
@@ -32,7 +42,9 @@ self.addEventListener('message', event => {
 				data.urls.map(async url => {
 					try {
 						if (new URL(url, location.href).origin !== location.origin) return
-						if (!(await cache.match(url))) await cache.add(url)
+						if (await cache.match(url)) return
+						const response = await fresh(url)
+						if (response.status === 200) await cache.put(url, response)
 					} catch {
 						// One file that cannot be read does not stop the others.
 					}
@@ -49,7 +61,7 @@ self.addEventListener('fetch', event => {
 		(async () => {
 			const cache = await caches.open(CACHE)
 			try {
-				const response = await fetch(request)
+				const response = await fresh(request)
 				if (response.status === 200) event.waitUntil(cache.put(request, response.clone()))
 				return response
 			} catch (error) {

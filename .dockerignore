@@ -1,0 +1,11 @@
+node_modules
+dist
+site
+test-results
+playwright-report
+.browsers
+.git
+
+# The docs, with the templates packs and their sources: they are the site's, not an image's.
+public/docs
+docs

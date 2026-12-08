@@ -2,6 +2,7 @@ import {VERSION} from '@tweenjs/tween.js'
 import {embedded, embedQuery} from './embed.js'
 import {html} from './lib/nimble/html.js'
 import {generateCode, normalizeDoc, parseCode, syntaxProblem} from './model/compiler.js'
+import {PACK_NAME, readPack, slug, writePack} from './model/pack.js'
 import {decodeCode, decodeDoc, shareUrl} from './model/share.js'
 import {demo} from './model/demo.js'
 import {COMP, PROPS, createLayer, keyframeTimes, presetEase} from './model/types.js'
@@ -616,7 +617,9 @@ export function toast(message) {
 /**
  * A modal dialog. With `confirm` (a button label), the dialog gets a Cancel
  * button and `onConfirm` runs with the form's fields when it is accepted.
- * @typedef {{title: string, body: () => unknown, confirm?: string, onConfirm?: (fields: FormData) => void, wide?: boolean}} DialogSpec
+ * A button of the body with a `value` of its own closes the dialog too, and
+ * `onReturn` runs with that value.
+ * @typedef {{title: string, body: () => unknown, confirm?: string, onConfirm?: (fields: FormData) => void, onReturn?: (value: string) => void, wide?: boolean}} DialogSpec
  */
 
 /** @type {DialogSpec | null} */
@@ -636,6 +639,7 @@ export function registerDialog(element) {
 		dialogSpec = null
 		notify()
 		if (accepted) spec?.onConfirm?.(fields)
+		else if (element.returnValue && element.returnValue !== 'cancel') spec?.onReturn?.(element.returnValue)
 	})
 }
 
@@ -657,10 +661,10 @@ export function closeDialog() {
 /** @param {string} title @param {() => unknown} body */
 const message = (title, body) => openDialog({title, body})
 
-/** @param {string} name @param {string} text */
-function download(name, text) {
+/** @param {string} name @param {BlobPart} data @param {string} [type] */
+function download(name, data, type = 'text/javascript') {
 	const link = document.createElement('a')
-	link.href = URL.createObjectURL(new Blob([text], {type: 'text/javascript'}))
+	link.href = URL.createObjectURL(new Blob([data], {type}))
 	link.download = name
 	link.click()
 	setTimeout(() => URL.revokeObjectURL(link.href), 1000)
@@ -676,15 +680,99 @@ async function copy(text) {
 	}
 }
 
-/** @returns {Promise<File | undefined>} */
-function pickFile() {
+const CODE_FILES = '.js,.mjs,.ts,text/javascript'
+// Some browsers match only the last extension of a name, so `.gz` is listed too.
+const PACK_FILES = '.tar.gz,.tgz,.gz,application/gzip'
+
+/** @param {string} accept @returns {Promise<File | undefined>} */
+function pickFile(accept) {
 	return new Promise(resolve => {
 		const input = document.createElement('input')
 		input.type = 'file'
-		input.accept = '.js,.mjs,.ts,text/javascript'
+		input.accept = accept
 		input.onchange = () => resolve(input.files?.[0])
 		input.click()
 	})
+}
+
+/**
+ * The templates pack that was imported last, kept while the page is open:
+ * File > Import templates shows it again. Its pictures are object URLs.
+ * @type {{name: string, templates: Array<import('./model/pack.js').PackTemplate & {url: string}>} | null}
+ */
+let pack = null
+
+/** The picture of a template that has none: one transparent pixel. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+
+/** Reads a templates pack and lists what it holds. Nothing in it is run until a template is chosen. */
+async function importPack(file) {
+	let read
+	try {
+		read = await readPack(new Uint8Array(await file.arrayBuffer()))
+	} catch (error) {
+		return message(
+			'This templates pack cannot be read',
+			() => html`
+				<p><b>${file.name}</b>: ${error.message}</p>
+				<p>
+					A templates pack is a <code>.tar.gz</code> file that holds the templates and their pictures. To open the code
+					of one timeline, use File › Open.
+				</p>
+			`,
+		)
+	}
+	for (const template of pack?.templates ?? []) if (template.url) URL.revokeObjectURL(template.url)
+	pack = {
+		name: read.name,
+		templates: read.templates.map(template => ({
+			...template,
+			url: template.image
+				? URL.createObjectURL(new Blob([/** @type {BlobPart} */ (template.image.bytes)], {type: template.image.type}))
+				: '',
+		})),
+	}
+	showPack()
+}
+
+/** The templates of the pack, to choose one from. */
+function showPack() {
+	const shown = pack
+	if (!shown) return
+	openDialog({
+		title: shown.name,
+		wide: true,
+		body: () => html`
+			<p>
+				Choose a template. It replaces your timeline (Undo brings it back). A template is code, and opening one
+				<b>runs it in this page</b>: only use packs from someone you trust.
+			</p>
+			<div class="templates">
+				${shown.templates.map(
+					(template, index) => html`
+						<button class="template" value=${'template:' + index} title=${'Open ' + template.name}>
+							<img src=${template.url || BLANK} alt="" />
+							<b>${template.name}</b>
+							<span>${template.description}</span>
+						</button>
+					`,
+				)}
+			</div>
+			<div class="dialog-tools">
+				<button value="import">Import another pack…</button>
+			</div>
+		`,
+		onReturn(value) {
+			if (value === 'import') return void pickPack()
+			const template = shown.templates[Number(value.split(':')[1])]
+			if (template) openCode(template.code, `${template.name}: Space plays, Undo brings back your timeline.`)
+		},
+	})
+}
+
+async function pickPack() {
+	const file = await pickFile(PACK_FILES)
+	if (file) await importPack(file)
 }
 
 /** @typedef {{part: string, ok: boolean | null, detail: string}} Check */
@@ -836,8 +924,11 @@ export const actions = {
 	},
 
 	async open() {
-		const file = await pickFile()
-		if (!file || !codeElement) return
+		const file = await pickFile(CODE_FILES + ',' + PACK_FILES)
+		if (!file) return
+		// A templates pack is not code: it is listed, and one of its templates is opened.
+		if (PACK_NAME.test(file.name)) return importPack(file)
+		if (!codeElement) return
 		// Opening a file is the same as typing its code: it compiles, or reports why not.
 		codeElement.value = await file.text()
 		if (readCode()) {
@@ -847,6 +938,32 @@ export const actions = {
 	},
 
 	save: () => download('timeline.js', getCode()),
+
+	/** Import templates: the pack that is loaded, or a file to load one from. */
+	templates: () => (pack ? showPack() : pickPack()),
+
+	/** Export template: the timeline as a pack of one template, the kind of file Import templates reads. */
+	'template-export'() {
+		openDialog({
+			title: 'Export template',
+			confirm: 'Export',
+			body: () => html`
+				<p>
+					Saves this timeline as a templates pack: a <code>.tar.gz</code> file with its code, which File › Import
+					templates reads.
+				</p>
+				<label>Name <input name="name" value="My template" maxlength="80" required /></label>
+				<label>About <input name="description" maxlength="200" placeholder="A line about it (optional)" /></label>
+			`,
+			async onConfirm(fields) {
+				const name = String(fields.get('name')).trim() || 'My template'
+				const description = String(fields.get('description') ?? '').trim()
+				const data = await writePack({name, templates: [{name, description, code: getCode(), image: null}]})
+				download(slug(name) + '.tar.gz', /** @type {BlobPart} */ (data), 'application/gzip')
+				toast(`Exported ${slug(name)}.tar.gz`)
+			},
+		})
+	},
 
 	async share() {
 		// The code as it is written, if it compiles; else the code of the timeline that is shown.

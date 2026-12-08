@@ -1,0 +1,11 @@
+# What a package must not carry. This file replaces .gitignore for npm, so its entries are repeated.
+node_modules
+dist
+site
+test-results
+playwright-report
+.browsers
+
+# The docs, with the templates packs and their sources: they are the site's, not the package's.
+public/docs
+docs

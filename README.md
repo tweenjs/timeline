@@ -9,7 +9,7 @@ tween.js code in sync in both directions. Built with dependency-free custom elem
 - **Timeline ⇄ code**: every edit rewrites the code; typing code updates the timeline.
 - **Menu**: File (create, open, save, share link), Edit (scale time, restack layers), Media, Format (format and check code), Help.
 
-How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. Docsify is served from this project (`bun run vendor:docs` copies it from `node_modules`), and the pictures are made by `bun run docs:shots`.
+How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. The ready-made timelines are not built in: they come as a templates pack, one `.tar.gz` with `pack.json`, the code of every template (`code/`) and its picture (`embeds/`). The docs' Templates page offers it, **File › Import templates…** reads it, and **File › Export template…** writes a timeline the same way. The pack is made from [`public/docs/templates/src/`](public/docs/templates/src) by `bun run templates`; `.npmignore` and `.dockerignore` leave the docs out of packages and images. Docsify is served from this project (`bun run vendor:docs` copies it from `node_modules`), and the pictures are made by `bun run docs:shots`.
 
 ## Run
 

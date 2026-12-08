@@ -180,6 +180,40 @@ export class TimelineDialog extends Base {
 						}
 					}
 				}
+				.templates {
+					display: grid;
+					grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+					gap: var(--space-3);
+					max-height: 56vh;
+					margin: 0 0 var(--space-3);
+					padding: 2px;
+					overflow: auto;
+				}
+				button.template {
+					display: grid;
+					align-content: start;
+					gap: var(--space-1);
+					height: auto;
+					padding: var(--space-2);
+					border-radius: var(--radius-3);
+					text-align: left;
+					white-space: normal;
+					img {
+						width: 100%;
+						aspect-ratio: 16 / 9;
+						border-radius: var(--radius-2);
+						background: var(--gray-a3);
+						object-fit: cover;
+					}
+					b {
+						font-weight: var(--font-weight-medium);
+					}
+					span {
+						color: var(--gray-a11);
+						font-size: var(--font-size-1);
+						line-height: var(--line-height-1);
+					}
+				}
 				.dialog-actions {
 					display: flex;
 					justify-content: flex-end;
