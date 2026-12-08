@@ -23,7 +23,9 @@ Choosing _Custom curve_ on a keyframe that has a preset keeps the shape: the pre
 
 ## The graph
 
-<figure class="themed"><img class="light" src="img/curve-tool.png" alt="A custom curve with amber anchors, white handles with their arms, and the playhead dot" loading="lazy"><img class="dark" src="img/curve-tool-dark.png" alt="The same curve tool in the dark theme" loading="lazy"><figcaption>A custom curve: grey squares are the pinned ends, amber squares are anchors you can move, circles are handles, and the dot is the playhead.</figcaption></figure>
+<div data-editor="curve" data-width="380" data-height="632" data-select="Ball" data-prop="y" data-key="0" data-seek="700" data-title="The curve tool"></div>
+
+This is the curve tool itself, on the bouncing ball of the editor's demo: grey squares are the pinned ends, amber squares are anchors you can move, circles are handles, and the dot is the playhead. Drag them, double-click the graph to add an anchor, try the shape buttons, and press **Play** to watch the dot follow the curve. **Reset** starts it again; nothing you do here changes your own timeline.
 
 | Part                | Meaning                                                                                                                                                                                                          |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

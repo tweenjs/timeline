@@ -123,25 +123,13 @@ test.describe('pictures of the editor', () => {
 		await themed(page, 'properties-layer', () => around(page, [page.locator('#inspector')], 0))
 	})
 
-	test('properties-keyframe and curve-tool', async ({page}) => {
+	test('properties-keyframe', async ({page}) => {
 		await ball(page)
 		await keyframes(page, 1, 'x').first().click()
 		await page.locator('#easing').selectOption('Quadratic.InOut')
 		await rest(page)
 		await themed(page, 'properties-keyframe', () => around(page, [page.locator('#inspector')], 0))
 
-		// A custom curve: a handle pulled down and a point added, like the guide does.
-		await page.locator('#easing').selectOption('curve')
-		const unit = (await page.locator('#curve .unit').boundingBox())!
-		const handle = page.locator('#curve .handle').first()
-		await handle.hover()
-		await page.mouse.down()
-		await page.mouse.move(unit.x + unit.width * 0.75, unit.y + unit.height * 0.95, {steps: 4})
-		await page.mouse.up()
-		const graph = (await page.locator('#curve').boundingBox())!
-		await page.mouse.dblclick(graph.x + graph.width * 0.62, graph.y + graph.height * 0.12)
-		await rest(page)
-		await themed(page, 'curve-tool', () => around(page, [page.locator('#curve'), page.locator('#easing')], 16))
 	})
 
 	test('timeline and transport', async ({page}) => {
