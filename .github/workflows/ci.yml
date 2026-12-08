@@ -110,7 +110,24 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ env.BUN_VERSION }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
+      # The browser is as large as everything else together: it is kept for as long
+      # as Playwright stays at its version, which names the build of the browser.
+      - name: Find the version of Playwright
+        id: playwright
+        run: echo "version=$(bun -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Keep the browser
+        id: browser
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Download the browser
+        if: steps.browser.outputs.cache-hit != 'true'
+        run: bunx playwright install --with-deps chromium
+      # A kept browser still needs the system libraries it runs on: they are not in the cache.
+      - name: Install what the browser needs
+        if: steps.browser.outputs.cache-hit == 'true'
+        run: bunx playwright install-deps chromium
       - run: bun run test-web
       # The browser reads three.js and the Lezer grammar from cdn.jsdelivr.net, as the
       # editor does: these tests need that host to be reachable.
