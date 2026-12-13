@@ -293,11 +293,13 @@ html[data-form='phone-wide'] #app {
  * The editor inside another page (embed.ts): all of it, or one part of it,
  * filling the frame.
  * ---------------------------------------------------------------------- */
-html[data-embed]:not([data-embed='window']) #app {
+html[data-embed]:not([data-embed='window'], [data-embed='live']) #app {
 	display: flex;
 	flex-direction: column;
 }
 html[data-embed='stage'] #app > :not(#stage),
+html[data-embed='player'] #app > :not(#stage, #transport),
+html[data-embed='live'] #app > :not(#code-panel, #stage, #transport),
 html[data-embed='properties'] #app > :not(#inspector),
 html[data-embed='curve'] #app > :not(#inspector, #transport),
 html[data-embed='code'] #app > :not(#code-panel),
@@ -307,6 +309,7 @@ html[data-embed='menu'] #app > :not(#menu) {
 	display: none;
 }
 html[data-embed='stage'] #stage,
+html[data-embed='player'] #stage,
 html[data-embed='properties'] #inspector,
 html[data-embed='curve'] #inspector,
 html[data-embed='code'] #code-panel,
@@ -318,15 +321,35 @@ html[data-embed='timeline'] #app {
 	gap: 0;
 }
 html[data-embed='curve'] #transport,
+html[data-embed='player'] #transport,
+html[data-embed='live'] #transport,
 html[data-embed='transport'] #transport {
 	height: var(--space-8);
 	padding-bottom: 0;
 	border-radius: var(--radius-4);
 	clip-path: none;
 }
-/* As wide as the keyframe fields above it. */
-html[data-embed='curve'] #transport {
+/* As wide as the keyframe fields above it, or as the stage of a player. */
+html[data-embed='curve'] #transport,
+html[data-embed='player'] #transport {
 	align-self: stretch;
+}
+/* Live code: the stage and the transport, over the code that the stage draws. A column of a page is not wide enough for the two side by side. */
+html[data-embed='live'] #app {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 5fr) var(--space-8) minmax(0, 6fr);
+	#stage {
+		grid-row: 1;
+		grid-column: 1;
+	}
+	#transport {
+		grid-row: 2;
+		grid-column: 1;
+	}
+	#code-panel {
+		grid-row: 3;
+		grid-column: 1;
+	}
 }
 html[data-embed='menu'] #menu {
 	position: static;

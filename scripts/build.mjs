@@ -14,12 +14,20 @@
 // can import a module that way, also on a page that was opened as a file. Without
 // the network the editor works, apart from 3D scenes and the colours of the code.
 //
+// The premade templates (File > Premade templates) are not in the file either:
+// each is a script of its own, dist/templates/<name>.js, which the editor reads
+// when that template is chosen (src/templates.js). They are made here from the
+// sources of the templates pack.
+//
 // `bun run dev` builds again whenever a source file changes.
 import {watch} from 'node:fs'
-import {rm} from 'node:fs/promises'
+import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
+import {TEMPLATES, templateFile, templateScript} from '../src/model/templates.js'
 
 /** What is read from the CDN when it is wanted (the import map of index.html), and so is not bundled. */
 const EXTERNAL = ['three', 'three/*', '@lezer/*']
+
+const TEMPLATE_SOURCES = 'public/docs/templates/src/'
 
 async function build() {
 	const started = performance.now()
@@ -41,8 +49,24 @@ async function build() {
 	return true
 }
 
+/** A file for each premade template: its code, from the sources of the pack. */
+async function templates() {
+	const manifest = JSON.parse(await readFile(TEMPLATE_SOURCES + 'pack.json', 'utf8'))
+	await mkdir('dist/templates', {recursive: true})
+	for (const template of TEMPLATES) {
+		const entry = manifest.templates.find(item => item.name === template.name)
+		if (!entry) throw new Error(`${template.name} is not in ${TEMPLATE_SOURCES}pack.json.`)
+		await writeFile(
+			templateFile(template),
+			templateScript(template.slug, await readFile(TEMPLATE_SOURCES + entry.file, 'utf8')),
+		)
+	}
+	console.log(`wrote ${TEMPLATES.length} templates to dist/templates/`)
+}
+
 await rm('dist', {recursive: true, force: true})
 const built = await build()
+await templates()
 
 if (process.argv.includes('--watch')) {
 	/** @type {ReturnType<typeof setTimeout> | undefined} */

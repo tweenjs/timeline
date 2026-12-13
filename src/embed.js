@@ -11,8 +11,14 @@
  * - Its start can be set by the address: which layer and
  *   keyframe are selected, where the playhead is, which menu is open.
  *
- *   embed     window | stage | properties | curve | timeline | transport | code | menu
- *             (curve: the keyframe fields with the curve tool, over the transport)
+ *   embed     window | stage | properties | curve | timeline | transport | code | menu | live | player
+ *             (curve: the keyframe fields with the curve tool, over the transport;
+ *             live: the stage and the transport, over the code the stage draws;
+ *             player: the stage with the transport)
+ *   template  the name of a premade template to start from (model/templates.js)
+ *   code      `parent`: the timeline to start from is code that the page around
+ *             this one hands over. Only a page of the editor's own site is
+ *             listened to (state.js), and nothing is asked: that page is the docs.
  *   select    the name of a layer to select; with `prop` (x, y, scale,
  *             rotation, opacity) and `key` (index) a keyframe
  *   seek      the playhead, in ms
@@ -21,7 +27,8 @@
  *   do        actions to run, as named in the menus ("share,check")
  *
  * A link with a `#…` fragment opens as it does in the editor: the code is
- * shown and nothing runs before it is accepted.
+ * shown and nothing runs before it is accepted. That is how code reaches an
+ * editor from a page that is not of its site.
  */
 const query = new URLSearchParams(location.search)
 

@@ -2,9 +2,10 @@ import {actions} from '../state.js'
 import {Base} from '../lib/nimble/Base.js'
 import {html} from '../lib/nimble/html.js'
 import {controlsCss} from '../lib/controls.css.js'
+import {TEMPLATES} from '../model/templates.js'
 
 /** @typedef {{action: string, label: string, hint?: string, note?: string, disabled?: boolean}} Action */
-/** @typedef {Action | {href: string, label: string, hint?: string} | {heading: string} | {submenu: string, items: Item[]} | 'separator'} Item */
+/** @typedef {Action | {href: string, label: string, hint?: string} | {heading: string} | {submenu: string, sheet?: Action, items: Item[]} | 'separator'} Item */
 
 /** The menus. A tablet and a phone have no menu bar: the toolbar lists them in a sheet. @type {Array<{title: string, items: Item[]}>} */
 export const menus = [
@@ -15,6 +16,16 @@ export const menus = [
 			{action: 'open', label: 'Open…', hint: 'JS timeline · Ctrl+O'},
 			{action: 'save', label: 'Save', hint: 'JS timeline · Ctrl+S'},
 			'separator',
+			{
+				// Their code is not in the editor's script: one is read when it is chosen (src/templates.js).
+				submenu: 'Premade templates',
+				sheet: {action: 'premade', label: 'Premade templates…'},
+				items: TEMPLATES.map(template => ({
+					action: 'premade:' + template.slug,
+					label: template.name,
+					note: template.description,
+				})),
+			},
 			{action: 'templates', label: 'Import templates…', hint: '.tar.gz pack'},
 			{action: 'template-export', label: 'Export template…', hint: '.tar.gz pack'},
 			'separator',
@@ -55,7 +66,7 @@ export const menus = [
 		items: [
 			{action: 'about', label: 'About'},
 			{href: 'docs/index.html', label: 'Docs', hint: 'How to use'},
-			{href: 'docs/index.html#/ref-templates', label: 'Templates', hint: 'Get the pack'},
+			{href: 'docs/index.html#/ref-templates', label: 'Templates', hint: 'What each one is'},
 		],
 	},
 ]
