@@ -9,7 +9,7 @@ tween.js code in sync in both directions. Built with dependency-free custom elem
 - **Timeline ⇄ code**: every edit rewrites the code; typing code updates the timeline.
 - **Menu**: File (create, open, save, share link), Edit (scale time, restack layers), Media, Format (format and check code), Help.
 
-How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. The ready-made timelines are not built in: they come as a templates pack, one `.tar.gz` with `pack.json`, the code of every template (`code/`) and its picture (`embeds/`). The docs' Templates page offers it, **File › Import templates…** reads it, and **File › Export template…** writes a timeline the same way. The pack is made from [`public/docs/templates/src/`](public/docs/templates/src) by `bun run templates`; `.npmignore` and `.dockerignore` leave the docs out of packages and images. Docsify is not served from this project, and neither is [Mermaid](https://mermaid.js.org), which draws the diagrams (a ` ```mermaid ` block in a page; no ASCII drawings): the docs page reads both from the jsDelivr CDN, a third party, at the exact versions of the devDependencies and with the hash of each file (`integrity`), so the docs need the network; and the pictures are made by `bun run docs:shots`.
+How to use it is described in the docs, a [Docsify](https://docsify.js.org) site of markdown pages in [`public/docs/`](public/docs/README.md): getting started, guides, how it works, and a reference of every function. The editor links it from **Help › Docs**. The ready-made timelines are in **File › Premade templates**, and are not in the editor's script: each is a file of its own (`dist/templates/<name>.js`, made by `bun run build`), read when it is chosen. The docs show code as text, and where it helps as **live code**: the real editor in the page (its stage, its playback bar and its code panel), with the code of the block to change (`<div data-live></div>` before a ` ```js ` block, see `public/docs/widgets.js`). The templates are also a templates pack, one `.tar.gz` with `pack.json`, the code of every template (`code/`) and its picture (`embeds/`): the docs' Templates page offers it, **File › Import templates…** reads one, and **File › Export template…** writes a timeline the same way. The pack is made from [`public/docs/templates/src/`](public/docs/templates/src) by `bun run templates`; `.npmignore` and `.dockerignore` leave the docs out of packages and images. Docsify is not served from this project, and neither is [Mermaid](https://mermaid.js.org), which draws the diagrams (a ` ```mermaid ` block in a page; no ASCII drawings): the docs page reads both from the jsDelivr CDN, a third party, at the exact versions of the devDependencies and with the hash of each file (`integrity`), so the docs need the network; and the pictures are made by `bun run docs:shots`.
 
 ## Run
 
@@ -33,7 +33,8 @@ which `index.html` loads: the page then works from a double click as well as fro
 the same in `site/docs/index.html`: opened as a file, they read their pages from a script instead of fetching
 them. Only the installed app (the service worker, for offline use) needs http(s), as every service worker does.
 
-Not everything is in that script. three.js, which only a `three` layer needs, and the Lezer grammar, which only
+Not everything is in that script. The premade templates are scripts of their own beside it, each read when it
+is chosen: scripts and not modules, because a page that is a file may not import a module file. three.js, which only a `three` layer needs, and the Lezer grammar, which only
 the colours of the code panel need, are read when they are wanted from the jsDelivr CDN (`cdn.jsdelivr.net`, a
 third party): the import map in `index.html` names one exact version of each, the one of the devDependency, and
 a model test checks that the two agree. That works from a file as well. With no network the editor starts and
@@ -55,6 +56,7 @@ src/model/     the document and everything computed from it; plain ES modules, n
   curveTools.js    tracing easings into curves, sampling tracks
   compiler.js      generateCode(doc) and parseCode(code)
   demo.js          the starting timeline
+  templates.js     the names of the premade templates (their code is read by src/templates.js when one is chosen)
   share.js         share links: the code in base64, in the URL fragment
 src/lib/nimble/  the tiny declarative-reactive custom-element setup (vendored from nimble-html)
 src/           the editor as custom elements (state.js, player.js, components/), each with its own ShadowDOM CSS

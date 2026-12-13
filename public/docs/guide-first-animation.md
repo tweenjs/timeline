@@ -110,9 +110,36 @@ Match it to what you did:
 
 Every pair of neighbouring keyframes is one `Tween` placed on a `Timeline` at the first keyframe's time, with the first keyframe's easing. A curve with two points is written as `cubicBezier(x1, y1, x2, y2)`; anything with more points as `curveEasing([...])`.
 
-<figure class="themed"><img class="light" src="img/code-panel.png" alt="The Code panel with syntax-highlighted tween.js code and the status In sync" loading="lazy"><img class="dark" src="img/code-panel-dark.png" alt="The Code panel in the dark theme" loading="lazy"><figcaption>The Code panel. <b>In sync</b> says that what you see in the timeline is what the code says.</figcaption></figure>
+Now go the other way. In the code panel change `2400` (the first `Tween`'s duration) to `1200`, and stop typing. After a moment the status passes through _Editing…_ and back to **In sync**, and the `x` keyframe has moved from 2400 to 1200. **In sync** says that what you see in the timeline is what the code says.
 
-Now go the other way. In the code panel change `2400` (the first `Tween`'s duration) to `1200`, and stop typing. After a moment the status passes through _Editing…_ and back to **In sync**, and the `x` keyframe has moved from 2400 to 1200.
+The same code is live here, if you have not built it in the editor: change the number, and press Play.
+
+<div data-live data-title="The ball's code"></div>
+
+```js
+import {Easing, cubicBezier, Timeline, Tween} from '@tweenjs/tween.js'
+
+const ball = {
+	name: 'Ball',
+	shape: 'circle',
+	color: '#ff6b6b',
+	width: 56,
+	height: 56,
+	x: 90,
+	y: 60,
+	scale: 1,
+	rotation: 0,
+	opacity: 1,
+}
+
+export const layers = [ball]
+export const duration = 4000
+
+export const timeline = new Timeline()
+	// Ball
+	.add(new Tween(ball).to({x: 550}, 2400).easing(Easing.Quadratic.InOut), 0)
+	.add(new Tween(ball).to({y: 230}, 1600).easing(cubicBezier(0.3, 1.45, 0.6, 1)), 0)
+```
 
 ## Where to go next
 

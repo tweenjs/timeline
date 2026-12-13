@@ -2,14 +2,12 @@
 
 A layer does not have to be a rectangle, a circle or a text. A layer with the shape **`three`** is a 3D scene drawn with [three.js](https://threejs.org/), and the drawing is **real code**: a function in the code panel, next to the timeline, with real `import` lines for three.js at the top of the code. You can read it, change it, and it is saved, shared and undone with the timeline like everything else.
 
-<figure class="themed"><img class="light" src="img/code-three.png" alt="The code panel on a three.js layer: the three.js import lines and the beginning of the scene function." loading="lazy"><img class="dark" src="img/code-three-dark.png" alt="The same code panel in the dark theme." loading="lazy"><figcaption>The code panel on a three.js layer: its imports, and the scene function that draws it.</figcaption></figure>
-
 ## Add a scene
 
 There are two ways to get one:
 
 - **Change a layer's shape.** Select a layer, and in the Properties panel set **Shape** to `three`. The layer gets a small spinning cube, and its code appears in the code panel (see [the scene contract](ref-scene) for its source).
-- **Use the built-in black hole scene.** A layer with the old `blackhole` shape opens with a simulation of light bent around a black hole, with planets, a star and a belt of rocks.
+- **Open the black hole scene.** **File › Premade templates › Black hole** is a simulation of light bent around a black hole, with planets, a star and a belt of rocks. (A layer with the old `blackhole` shape opens with the same scene.)
 
 <figure><img src="img/template-black-hole.png" alt="Example black hole scene on the stage: a glowing accretion disk around a black disc, with a ringed planet." loading="lazy"><figcaption>Example black hole scene: one layer, drawn by about 1,300 lines of three.js code.</figcaption></figure>
 
@@ -19,6 +17,10 @@ There are two ways to get one:
 ## What the code looks like
 
 Here is the timeline of a cube layer, as the editor writes it. A scene is the function given as `scene` in the layer object; the imports are the lines for `three` at the top.
+
+It is live: the stage is on top, and the code it draws from is under it. Press Play, then change `color: '#4dabf7'` in the scene to another colour, or `1.4` to `0.8`: a moment after you stop typing, the cube is built again. **Show as text** gives the same code as plain text.
+
+<div data-live data-title="A cube layer"></div>
 
 ```js
 import {Easing, Timeline, Tween} from '@tweenjs/tween.js'
@@ -115,6 +117,10 @@ The canvas has the layer's `width` and `height` and sits on a black background; 
 
 Because the scene is code, you can change it and see the result. In the black hole scene, find a line such as `const starCount = 7000` in the code panel and make it `500`. A moment after you stop typing the status reads **In sync**, the canvas is built again, and the sky has far fewer stars.
 
+Here is that scene, with its code: the template **Black hole** of **File › Premade templates**.
+
+<div data-live data-template="black-hole" data-title="The black hole scene"></div>
+
 > [!IMPORTANT]
 > A new canvas is made every time the scene's code changes, because a WebGL context cannot be reused. Playing and scrubbing do not rebuild it.
 
@@ -159,7 +165,9 @@ Two more rules, with the messages the editor gives:
 
 ## Try writing one
 
-A small scene of your own: a flat-shaded crystal that turns with the layer's `rotation` and comes closer with its `scale`. Press **Open in editor** on the block below, accept the dialog that shows the code, and press Play.
+A small scene of your own: a flat-shaded crystal that turns with the layer's `rotation` and comes closer with its `scale`. Press Play, and change it: `IcosahedronGeometry(1.2, 0)` to `(1.2, 1)` gives it more faces. **Open the full editor** takes it to the editor, which shows the code and asks before it runs it.
+
+<div data-live data-title="A crystal"></div>
 
 ```js
 import {Timeline, Tween} from '@tweenjs/tween.js'

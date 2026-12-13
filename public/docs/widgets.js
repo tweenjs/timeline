@@ -1,12 +1,15 @@
 /*
  * What Docsify does not do for these docs: the theme (shared with the editor),
- * Copy and "Open in editor" on code, and the interactive examples.
+ * Copy and "Open in editor" on code, and the interactive examples: among them
+ * live code, the real editor in the page.
  *
  * Markup in the markdown pages:
  *   ```mermaid … ```            a diagram, drawn by Mermaid (read from a CDN: see MERMAID)
  *   ```js … ```                 code; a whole timeline (it has `export const timeline`) also gets Open in editor
  *   <div data-easing="x1 y1 x2 y2" data-editable data-title="…"></div>   a cubic-bezier you can drag
  *   <div data-editor="timeline" data-width="1200" data-height="360" …></div>   the real editor, or a part of it (see editorDemo)
+ *   <div data-live data-title="…"></div> before a ```js block   that code, live: to change, under the stage it draws (see liveDemo)
+ *   <div data-live="player" data-template="dot-globe"></div>    a premade template, playing
  *   <div data-timeline data-title="…"><script type="application/json">{…}</script></div>   a small timeline to play
  *                               (tracks: [[t, value, easing of the segment that starts here], …])
  */
@@ -791,6 +794,137 @@
 		} else load()
 	}
 
+	// ----- Live code: a timeline's code to change, under the stage it draws. -----
+	// <div data-live data-title="…"></div> followed by a ```js block: the code of that block.
+	// <div data-live data-template="black-hole"></div>: the code of a premade template (File › Premade templates).
+	// It is the real editor (see editorDemo), showing its code panel, its stage and its playback bar,
+	// at the size of the page and not scaled: code has to be read.
+	// Attributes: data-live (`live`, the default, or `player`: the stage and the playback bar, with no code),
+	// data-height (px, of live code: 640 without it), data-template (the name of a template's file),
+	// data-templates ("Dot globe, Double helix": the templates to choose from, above the example),
+	// and data-select, data-prop, data-key, data-seek, data-play (see src/embed.js).
+	var LIVE_PARAMS = ['select', 'prop', 'key', 'seek', 'play']
+	function slugOf(name) {
+		return name
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-|-$/g, '')
+	}
+	function liveDemo(root) {
+		var view = root.dataset.live === 'player' ? 'player' : 'live'
+		var template = root.dataset.template || ''
+		var names = (root.dataset.templates || '')
+			.split(',')
+			.map(function (name) {
+				return name.trim()
+			})
+			.filter(Boolean)
+		if (!template && names.length) template = slugOf(names[0])
+		// The code of the block that follows: it stays in the page, as text, and can be shown instead.
+		var source = !template && root.nextElementSibling
+		if (source && !source.matches('pre[data-lang]')) source = null
+		// The text of its code alone: the block also holds its tools (Copy, Open in editor) by now.
+		var code = source ? (source.querySelector('code') || source).textContent.replace(/\n$/, '') + '\n' : ''
+		if (!template && !source) return
+
+		function address() {
+			var query = ['embed=' + view, template ? 'template=' + encodeURIComponent(template) : 'code=parent']
+			LIVE_PARAMS.forEach(function (name) {
+				if (root.hasAttribute('data-' + name))
+					query.push(name + '=' + encodeURIComponent(root.getAttribute('data-' + name)))
+			})
+			return EDITOR + 'index.html?' + query.join('&')
+		}
+		function fullAddress() {
+			return EDITOR_PAGE + (template ? '?template=' + encodeURIComponent(template) : '#' + encodeCode(code))
+		}
+
+		var note = el('p', {class: 'loading', text: 'Loading the editor…'})
+		var frame = el('div', {class: 'frame'}, [note])
+		var reset = el('button', {type: 'button', text: 'Reset', title: 'Start this example again'})
+		var full = el('a', {href: fullAddress(), target: '_blank', rel: 'noopener', text: 'Open the full editor'})
+		var header = el('header', {}, [
+			el('b', {text: root.dataset.title || 'Live code'}),
+			document.createTextNode(view === 'player' ? ' · press Play' : ' · change the code: the stage follows'),
+			el('span', {class: 'spacer'}),
+		])
+		if (names.length > 1) {
+			var choice = el(
+				'select',
+				{'aria-label': 'Template'},
+				names.map(function (name) {
+					return el('option', {value: slugOf(name), text: name})
+				}),
+			)
+			choice.value = template
+			choice.addEventListener('change', function () {
+				template = choice.value
+				full.href = fullAddress()
+				load()
+			})
+			header.append(choice)
+		}
+		if (source) {
+			// The same code as text: to read it whole, or when the editor cannot be shown.
+			var asText = el('button', {type: 'button', text: 'Show as text', 'aria-pressed': 'false'})
+			asText.addEventListener('click', function () {
+				var text = root.classList.toggle('as-text')
+				asText.textContent = text ? 'Show live' : 'Show as text'
+				asText.setAttribute('aria-pressed', String(text))
+				if (!text && !iframe) load()
+			})
+			header.append(asText)
+			source.classList.add('live-source')
+		}
+		header.append(reset, full)
+		root.classList.add('demo', 'embed', 'live')
+		root.append(header, frame)
+
+		var iframe = null
+		function fit() {
+			var width = frame.clientWidth
+			if (!width) return
+			var border = frame.offsetWidth - width
+			var height
+			// The stage is 16:9; under it the playback bar and the space around them.
+			if (view === 'player') height = Math.round((width * 9) / 16) + 64
+			else height = +root.dataset.height || 640
+			frame.style.height = height + border + 'px'
+		}
+		function load() {
+			if (iframe) iframe.remove()
+			frame.prepend(note)
+			iframe = el('iframe', {title: root.dataset.title || 'Live code', src: address()})
+			iframe.addEventListener('load', function () {
+				note.remove()
+			})
+			frame.append(iframe)
+			fit()
+		}
+		// The editor asks for its code once it has started (src/state.js): only this example's own editor is answered.
+		addEventListener('message', function (event) {
+			if (!iframe || event.source !== iframe.contentWindow) return
+			if (!event.data || event.data.type !== 'timeline-ready') return
+			// A page that is a file has no origin to name.
+			iframe.contentWindow.postMessage({type: 'timeline-code', code: code}, FILE ? '*' : location.origin)
+		})
+		reset.addEventListener('click', load)
+		if ('ResizeObserver' in window) new ResizeObserver(fit).observe(frame)
+		fit()
+		// Only an editor that is near the screen is started: each one is a whole editor.
+		if ('IntersectionObserver' in window) {
+			var seen = new IntersectionObserver(
+				function (entries) {
+					if (!entries[0].isIntersecting) return
+					seen.disconnect()
+					if (!iframe) load()
+				},
+				{rootMargin: '300px'},
+			)
+			seen.observe(root)
+		} else load()
+	}
+
 	function plugin(hook) {
 		hook.doneEach(function () {
 			chooser()
@@ -806,6 +940,11 @@
 				if (root.dataset.ready) return
 				root.dataset.ready = '1'
 				editorDemo(root)
+			})
+			document.querySelectorAll('.markdown-section [data-live]').forEach(function (root) {
+				if (root.dataset.ready) return
+				root.dataset.ready = '1'
+				liveDemo(root)
 			})
 			document.querySelectorAll('.markdown-section [data-timeline]').forEach(function (root) {
 				if (root.dataset.ready) return

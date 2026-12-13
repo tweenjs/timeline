@@ -378,3 +378,20 @@ figcaption {
 	color: var(--muted);
 	font-size: 13px;
 }
+
+/* Live code: <div data-live> (see widgets.js). The editor has the size of its frame: it is not scaled. */
+.demo.live > header {
+	flex-wrap: wrap;
+}
+.demo.live .frame iframe {
+	width: 100%;
+	height: 100%;
+}
+/* The code of a live example is the block after it: shown instead of the editor when it is asked for as text. */
+.demo.live + pre.live-source,
+.demo.live.as-text .frame {
+	display: none;
+}
+.demo.live.as-text + pre.live-source {
+	display: block;
+}
