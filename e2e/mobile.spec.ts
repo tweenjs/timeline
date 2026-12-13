@@ -41,6 +41,13 @@ test.describe('phone', () => {
 		await expect(page.locator('.row.layer')).toHaveCount(0)
 		await page.locator('#undo').tap()
 		await expect(page.locator('.row.layer')).not.toHaveCount(0)
+
+		// A submenu of the menu bar is one item here: it lists the premade templates in a dialog.
+		await page.locator('#more').tap()
+		await page.locator('#sheet [data-sheet-action="premade"]').tap()
+		await expect(page.locator('#dialog button.template')).toHaveCount(9)
+		await page.locator('#dialog button.template', {hasText: 'Double helix'}).tap()
+		await expect(page.locator('.row.layer')).toHaveCount(42)
 	})
 
 	test('two taps on a lane add a keyframe, and it can be deleted', async ({page}) => {
