@@ -1,12 +1,16 @@
 /*
  * What Docsify does not do for these docs: the theme (shared with the editor),
- * Copy and "Open in editor" on code, and the interactive examples.
+ * Copy and "Open in editor" on code, and the interactive examples: among them
+ * live code, the real editor in the page.
  *
  * Markup in the markdown pages:
  *   ```mermaid … ```            a diagram, drawn by Mermaid (read from a CDN: see MERMAID)
  *   ```js … ```                 code; a whole timeline (it has `export const timeline`) also gets Open in editor
  *   <div data-easing="x1 y1 x2 y2" data-editable data-title="…"></div>   a cubic-bezier you can drag
  *   <div data-editor="timeline" data-width="1200" data-height="360" …></div>   the real editor, or a part of it (see editorDemo)
+ *   <div data-live data-title="…"></div> before a ```js block   that code, live: to change, under the stage it draws (see liveDemo)
+ *   <div data-live="player" data-template="dot-globe"></div>    a premade template, playing
+ *                               (what is changed in live code is kept in this browser: see liveDemo)
  *   <div data-timeline data-title="…"><script type="application/json">{…}</script></div>   a small timeline to play
  *                               (tracks: [[t, value, easing of the segment that starts here], …])
  */
@@ -791,6 +795,188 @@
 		} else load()
 	}
 
+	// ----- Live code: a timeline's code to change, under the stage it draws. -----
+	// <div data-live data-title="…"></div> followed by a ```js block: the code of that block.
+	// <div data-live data-template="black-hole"></div>: the code of a premade template (File › Premade templates).
+	// It is the real editor (see editorDemo), showing its stage, its playback bar and its code panel,
+	// at the size of the page and not scaled: code has to be read.
+	// Attributes: data-live (`live`, the default, or `player`: the stage and the playback bar, with no code),
+	// data-height (px, of live code: 640 without it), data-template (the name of a template's file),
+	// and data-select, data-prop, data-key, data-seek, data-play (see src/embed.js).
+	//
+	// What the reader changes in the code is kept in this browser (localStorage), for each example
+	// of each page, and is there again when the page is opened again. Reset forgets it. The editor
+	// in the frame keeps nothing itself: it says what its code is now, and this page keeps it.
+	var LIVE_PARAMS = ['select', 'prop', 'key', 'seek', 'play']
+	var LIVE_KEY = 'tweenjs-timeline-docs-live:'
+	function slugOf(name) {
+		return name
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-|-$/g, '')
+	}
+	// Tells one text from another, in a few characters: kept code belongs to the code it was made from.
+	function mark(text) {
+		var hash = 5381
+		for (var i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0
+		return text.length + '.' + hash.toString(36)
+	}
+	function liveDemo(root) {
+		var view = root.dataset.live === 'player' ? 'player' : 'live'
+		var template = root.dataset.template || ''
+		// The code of the block that follows: it stays in the page, as text, and can be shown instead.
+		var source = !template && root.nextElementSibling
+		if (source && !source.matches('pre[data-lang]')) source = null
+		// The text of its code alone: the block also holds its tools (Copy, Open in editor) by now.
+		var code = source ? (source.querySelector('code') || source).textContent.replace(/\n$/, '') + '\n' : ''
+		if (!template && !source) return
+		var title = root.dataset.title || 'Live code'
+
+		// ----- What the reader made of the code, kept in this browser. -----
+		// Only code can be changed here, so a player keeps nothing. Kept code is of one example of one
+		// page, and of the code that example had: when the docs change the example, it starts anew.
+		var page = (location.hash.replace(/^#\/?/, '').split('?')[0] || 'README').replace(/\.md$/, '')
+		var key = LIVE_KEY + page + ':' + slugOf(title)
+		var from = template ? 'template:' + template : mark(code)
+		function kept() {
+			if (view === 'player') return null
+			try {
+				var saved = JSON.parse(localStorage.getItem(key) || 'null')
+				return saved && saved.from === from && typeof saved.code === 'string' ? saved.code : null
+			} catch (error) {
+				return null
+			}
+		}
+		function keep(text) {
+			try {
+				if (text === null) localStorage.removeItem(key)
+				else localStorage.setItem(key, JSON.stringify({from: from, code: text}))
+			} catch (error) {
+				// No storage, or no room in it: the example works, and forgets.
+			}
+		}
+		// The code this example starts from: a template's is not known before the editor has read it.
+		var first = source ? code : null
+		// The code the editor is given, and has now.
+		var given = kept()
+		var now = given !== null ? given : code
+
+		function address() {
+			// A template that was changed is code by now.
+			var start = template && given === null ? 'template=' + encodeURIComponent(template) : 'code=parent'
+			var query = ['embed=' + view, start]
+			LIVE_PARAMS.forEach(function (name) {
+				if (root.hasAttribute('data-' + name))
+					query.push(name + '=' + encodeURIComponent(root.getAttribute('data-' + name)))
+			})
+			return EDITOR + 'index.html?' + query.join('&')
+		}
+		// The editor itself, with this example as it is now: a template by its name, code as a link that asks first.
+		function fullAddress() {
+			if (template && given === null) return EDITOR_PAGE + '?template=' + encodeURIComponent(template)
+			return EDITOR_PAGE + '#' + encodeCode(now)
+		}
+
+		var note = el('p', {class: 'loading', text: 'Loading the editor…'})
+		var frame = el('div', {class: 'frame'}, [note])
+		var reset = el('button', {type: 'button', text: 'Reset'})
+		var full = el('a', {class: 'button', target: '_blank', rel: 'noopener', text: 'Open in editor'})
+		var changed = el('span', {class: 'kept', text: 'Your changes are kept in this browser'})
+		var header = el('header', {}, [
+			el('b', {text: title}),
+			document.createTextNode(view === 'player' ? ' · press Play' : ' · change the code: the stage follows'),
+			el('span', {class: 'spacer'}),
+		])
+		if (source) {
+			// The same code as text: to read it whole, or when the editor cannot be shown.
+			var asText = el('button', {type: 'button', text: 'Show as text', 'aria-pressed': 'false'})
+			asText.addEventListener('click', function () {
+				var text = root.classList.toggle('as-text')
+				asText.textContent = text ? 'Show live' : 'Show as text'
+				asText.setAttribute('aria-pressed', String(text))
+				if (!text && !iframe) load()
+			})
+			header.append(asText)
+			source.classList.add('live-source')
+		}
+		header.append(reset, full)
+		root.classList.add('demo', 'embed', 'live')
+		root.append(header, frame)
+		if (view !== 'player') root.append(changed)
+		function show() {
+			full.href = fullAddress()
+			changed.hidden = given === null
+			reset.title = given === null ? 'Start this example again' : 'Start this example again, and forget your changes'
+		}
+		show()
+
+		var iframe = null
+		function fit() {
+			var width = frame.clientWidth
+			if (!width) return
+			var border = frame.offsetWidth - width
+			var height
+			// The stage is 16:9; under it the playback bar and the space around them.
+			if (view === 'player') height = Math.round((width * 9) / 16) + 64
+			else height = +root.dataset.height || 640
+			frame.style.height = height + border + 'px'
+		}
+		function unload() {
+			if (iframe) iframe.remove()
+			iframe = null
+			frame.prepend(note)
+		}
+		function load() {
+			unload()
+			iframe = el('iframe', {title: title, src: address()})
+			iframe.addEventListener('load', function () {
+				note.remove()
+			})
+			frame.append(iframe)
+			fit()
+		}
+		// What the editor of this example says (src/state.js). No other frame is listened to.
+		function onMessage(event) {
+			// The page was left: its examples are gone.
+			if (!root.isConnected) return removeEventListener('message', onMessage)
+			var data = event.data
+			if (!iframe || event.source !== iframe.contentWindow || !data) return
+			if (data.type === 'timeline-ready') {
+				// It asks for its code once it has started. A page that is a file has no origin to name.
+				iframe.contentWindow.postMessage({type: 'timeline-code', code: now}, FILE ? '*' : location.origin)
+			} else if (data.type === 'timeline-changed' && typeof data.code === 'string' && view !== 'player') {
+				// Its code, each time it is code that works. The first is what a template starts from.
+				if (first === null && given === null) first = data.code
+				now = data.code
+				given = now === first ? null : now
+				keep(given)
+				show()
+			}
+		}
+		addEventListener('message', onMessage)
+		reset.addEventListener('click', function () {
+			keep(null)
+			given = null
+			now = code
+			show()
+			load()
+		})
+		if ('ResizeObserver' in window) new ResizeObserver(fit).observe(frame)
+		fit()
+		// Only an editor that is near the screen is started: each one is a whole editor.
+		// A player that is far from the screen again is stopped: a page may have one for every template.
+		if ('IntersectionObserver' in window) {
+			new IntersectionObserver(
+				function (entries) {
+					var near = entries[entries.length - 1].isIntersecting
+					if (near && !iframe && !root.classList.contains('as-text')) load()
+					else if (!near && iframe && view === 'player') unload()
+				},
+				{rootMargin: view === 'player' ? '600px' : '300px'},
+			).observe(root)
+		} else load()
+	}
+
 	function plugin(hook) {
 		hook.doneEach(function () {
 			chooser()
@@ -806,6 +992,11 @@
 				if (root.dataset.ready) return
 				root.dataset.ready = '1'
 				editorDemo(root)
+			})
+			document.querySelectorAll('.markdown-section [data-live]').forEach(function (root) {
+				if (root.dataset.ready) return
+				root.dataset.ready = '1'
+				liveDemo(root)
 			})
 			document.querySelectorAll('.markdown-section [data-timeline]').forEach(function (root) {
 				if (root.dataset.ready) return

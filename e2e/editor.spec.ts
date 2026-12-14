@@ -190,6 +190,167 @@ test.describe('timeline editor', () => {
 		await expect(editor.locator('#curve .node')).toHaveCount(5)
 	})
 
+	test('the docs show code as live code: the code panel under the stage it draws', async ({page}) => {
+		await page.goto('docs/index.html#/guide-code')
+		const demo = page.locator('[data-live]').first()
+		await demo.scrollIntoViewIfNeeded()
+		const editor = demo.frameLocator('iframe')
+
+		// The code of the block that follows, as it is written there, and the stage of that code.
+		await expect(editor.locator('#code')).toHaveValue(/new Tween\(ball\)\.to\(\{x: 550\}, 2400\)/)
+		await expect(editor.locator('#code-status')).toHaveText('In sync')
+		await expect(editor.locator('.row.layer')).toHaveCount(1)
+		await expect(editor.locator('#stage')).toBeVisible()
+		await expect(editor.locator('#transport')).toBeVisible()
+		await expect(editor.locator('#inspector')).toBeHidden()
+		await expect(editor.locator('#timeline')).toBeHidden()
+		// The example is where it starts: there is no demo before it to undo to.
+		await expect(editor.locator('#undo')).toBeDisabled()
+
+		// It is the real editor: the code that is typed is the timeline.
+		const source = await editor.locator('#code').inputValue()
+		await editor.locator('#code').fill(source.replace('duration = 2400', 'duration = 3000'))
+		await expect(editor.locator('#duration')).toHaveValue('3000')
+		await editor.locator('#code').fill(source.replace('.add(', '.add(('))
+		await expect(editor.locator('#code-status')).toHaveClass('error')
+
+		// The block itself is still in the page, as text.
+		const block = page.locator('pre.live-source').first()
+		await expect(block).toBeHidden()
+		await demo.getByRole('button', {name: 'Show as text'}).click()
+		await expect(block).toBeVisible()
+		await expect(block).toContainText('export const duration = 2400')
+		await demo.getByRole('button', {name: 'Show live'}).click()
+		await expect(block).toBeHidden()
+
+		// Reset starts the example again.
+		await demo.getByRole('button', {name: 'Reset'}).click()
+		await expect(editor.locator('#code')).toHaveValue(source)
+
+		// No picture of code is left in the docs: code is text.
+		for (const name of ['guide-three', 'guide-first-animation', 'ref-code', 'ref-scene']) {
+			await page.goto(`docs/index.html#/${name}`)
+			await expect(page.locator('.markdown-section h1')).toBeVisible()
+			await expect(page.locator('.markdown-section img[src*="code-"]')).toHaveCount(0)
+		}
+	})
+
+	test('the docs play every premade template, each with a way into the editor', async ({page, context}) => {
+		const read: string[] = []
+		page.on('request', request => {
+			const name = request.url().match(/dist\/templates\/([\w-]+)\.js$/)?.[1]
+			if (name) read.push(name)
+		})
+		await page.goto('docs/index.html#/ref-templates')
+		const demos = page.locator('[data-live="player"]')
+		await expect(demos).toHaveCount(9)
+		// One that is far from the screen is not started.
+		expect(read).toEqual([])
+
+		const helix = page.locator('[data-live="player"][data-template="double-helix"]')
+		await helix.scrollIntoViewIfNeeded()
+		const editor = helix.frameLocator('iframe')
+		await expect(editor.locator('.row.layer')).toHaveCount(42)
+		await expect(editor.locator('#stage')).toBeVisible()
+		await expect(editor.locator('#transport')).toBeVisible()
+		await expect(editor.locator('#code-panel')).toBeHidden()
+		expect(read).toContain('double-helix')
+		expect(read).not.toContain('black-hole')
+
+		// Its button opens that template in the editor.
+		const link = helix.getByRole('link', {name: 'Open in editor'})
+		await expect(link).toHaveAttribute('href', /index\.html\?template=double-helix$/)
+		const opening = context.waitForEvent('page')
+		await link.click()
+		const opened = await opening
+		await expect(opened.locator('.row.layer')).toHaveCount(42)
+		await expect(opened.locator('#toast')).toContainText('Double helix')
+		await opened.close()
+
+		// A player that is far from the screen again is stopped.
+		await page.locator('[data-live="player"][data-template="dashboard"]').scrollIntoViewIfNeeded()
+		await expect(helix.locator('iframe')).toHaveCount(0)
+	})
+
+	test('the docs keep what was changed in live code, until Reset', async ({page}) => {
+		await page.goto('docs/index.html#/guide-code')
+		const demo = page.locator('[data-live]').first()
+		await demo.scrollIntoViewIfNeeded()
+		const editor = demo.frameLocator('iframe')
+		const area = editor.locator('#code')
+		await expect(editor.locator('.row.layer')).toHaveCount(1)
+		const source = await area.inputValue()
+		await expect(demo.locator('.kept')).toBeHidden()
+
+		// Code that does not work is not kept: the last that did is.
+		const changed = source.replace('{x: 550}', '{x: 300}')
+		await area.fill(changed)
+		await expect(demo.locator('.kept')).toBeVisible()
+		await area.fill(changed.replace('.add(', '.add(('))
+		await expect(editor.locator('#code-status')).toHaveClass('error')
+
+		// The page opened again has the changed code, on the stage too, and gives it to the editor as a link.
+		await page.reload()
+		await demo.scrollIntoViewIfNeeded()
+		await expect(area).toHaveValue(changed)
+		await expect(editor.locator('#code-status')).toHaveText('In sync')
+		await expect(demo.locator('.kept')).toBeVisible()
+		const href = await demo.getByRole('link', {name: 'Open in editor'}).getAttribute('href')
+		expect(Buffer.from(href!.split('#')[1], 'base64url').toString()).toBe(changed)
+		// The example as the docs wrote it is still the block of text.
+		await demo.getByRole('button', {name: 'Show as text'}).click()
+		await expect(page.locator('pre.live-source').first()).toContainText('{x: 550}')
+		await demo.getByRole('button', {name: 'Show live'}).click()
+
+		// Putting the code back as it was forgets it, and so does Reset.
+		await area.fill(source)
+		await expect(demo.locator('.kept')).toBeHidden()
+		await area.fill(changed)
+		await expect(demo.locator('.kept')).toBeVisible()
+		await demo.getByRole('button', {name: 'Reset'}).click()
+		await expect(area).toHaveValue(source)
+		await expect(demo.locator('.kept')).toBeHidden()
+		await page.reload()
+		await demo.scrollIntoViewIfNeeded()
+		await expect(area).toHaveValue(source)
+	})
+
+	test('File menu: a premade template is read when it is chosen, and opens', async ({page}) => {
+		const read: string[] = []
+		page.on('request', request => {
+			if (request.url().includes('dist/templates/')) read.push(request.url().split('/').pop()!)
+		})
+		await page.locator('.menu-title', {hasText: 'File'}).click()
+		const open = page.locator('.menu-items:popover-open')
+		await open.locator('[data-submenu="Premade templates"]').hover()
+		await expect(open.locator('[data-action^="premade:"]')).toHaveCount(9)
+		// The last item of the submenu leads to the docs, which play each of them.
+		await expect(open.locator('.submenu a[role="menuitem"]')).toHaveAttribute('href', 'docs/index.html#/ref-templates')
+		// Nothing of a template is read before one is chosen.
+		expect(read).toEqual([])
+		await open.locator('[data-action="premade:double-helix"]').click()
+
+		await expect(page.locator('.row.layer')).toHaveCount(42)
+		await expect(page.locator('#toast')).toContainText('Double helix')
+		await expect(page.locator('#code-status')).toHaveText('In sync')
+		await expect(code(page)).toHaveValue(/^\/\/ Double helix/)
+		expect(read).toEqual(['double-helix.js'])
+
+		// One undo step, and a template that was read is not read again.
+		await page.locator('#undo').click()
+		await expect(page.locator('.row.layer')).toHaveCount(3)
+		await page.locator('.menu-title', {hasText: 'File'}).click()
+		await open.locator('[data-submenu="Premade templates"]').hover()
+		await open.locator('[data-action="premade:double-helix"]').click()
+		await expect(page.locator('.row.layer')).toHaveCount(42)
+		expect(read).toEqual(['double-helix.js'])
+
+		// A link to the editor can name one.
+		await page.goto('index.html?template=card-carousel')
+		await expect(page.locator('.row.layer')).toHaveCount(15)
+		await expect(page.locator('#toast')).toContainText('Card carousel')
+	})
+
 	test('File menu: create, save, open', async ({page}) => {
 		const menu = (title: string, item: string) => async () => {
 			await page.locator('.menu-title', {hasText: title}).click()

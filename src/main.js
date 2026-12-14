@@ -70,11 +70,12 @@ function mirrorForm() {
 		if (form) host.setAttribute('data-form', form)
 		else host.removeAttribute('data-form')
 	}
-	// The curve tool on its own (embed.js) is as narrow as a phone: its transport takes that form.
-	if (embedView === 'curve') {
+	// The curve tool on its own (embed.js) is as narrow as a phone, and so is the stage of
+	// live code and of a player: their transport takes that form.
+	if (embedView === 'curve' || embedView === 'live' || embedView === 'player') {
 		const transport = app.querySelector('#transport')
 		transport?.setAttribute('data-form', 'phone')
-		transport?.setAttribute('data-embed', 'curve')
+		transport?.setAttribute('data-embed', embedView)
 	}
 }
 onForm(mirrorForm)

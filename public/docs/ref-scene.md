@@ -213,8 +213,6 @@ The ball turns by `frame.rotation`, and the timeline turns it: the one tween giv
 
 The built-in black hole scene is a `three` layer whose scene is inlined in `src/model/scenes.js`: about 46,000 characters of code, a single function `blackHoleScene(canvas)` with all its helpers, shaders and classes inside it, and these imports (visible in the code panel):
 
-<figure class="themed"><img class="light" src="img/code-three.png" alt="The code panel on the black hole scene: the import lines and the start of the blackHoleScene function" loading="lazy"><img class="dark" src="img/code-three-dark.png" alt="The same code panel in the dark theme" loading="lazy"><figcaption>The Black hole's code: real imports of three.js and its post-processing addons, then the scene function.</figcaption></figure>
-
 ```js
 import * as THREE from 'three'
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js'
@@ -233,7 +231,7 @@ Each frame has four steps:
 
 All motion is a function of the playhead, in whole turns per loop, so scrubbing is exact and the loop is seamless. The layer's `rotation` and `scale` move the camera. While playing, the scene lowers its render resolution when frames arrive late and raises it again when they do not.
 
-Since it is code, you can edit it: change `const starCount = 7000` to `500` in the code panel, and after a moment the scene restarts with fewer stars.
+Since it is code, you can edit it: change `const starCount = 7000` to `500` in the code panel, and after a moment the scene restarts with fewer stars. [Three.js scenes](guide-three?id=edit-a-scene-live) has the scene and its code to try, in the page.
 
 ## Scenes in documents that are not yours
 

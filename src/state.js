@@ -3,10 +3,12 @@ import {embedded, embedQuery} from './embed.js'
 import {html} from './lib/nimble/html.js'
 import {generateCode, normalizeDoc, parseCode, syntaxProblem} from './model/compiler.js'
 import {PACK_NAME, readPack, slug, writePack} from './model/pack.js'
+import {TEMPLATES, templateOf} from './model/templates.js'
 import {decodeCode, decodeDoc, shareUrl} from './model/share.js'
 import {demo} from './model/demo.js'
 import {COMP, PROPS, createLayer, keyframeTimes, presetEase} from './model/types.js'
 import {Player} from './player.js'
+import {loadTemplate} from './templates.js'
 import {saveTheme, storedTheme} from './theme.js'
 
 /**
@@ -59,8 +61,11 @@ function load() {
 	}
 }
 
+/** Whether an embedded editor is given its timeline (embed.js): it does not show the demo while it waits for it. */
+const given = embedded && (embedQuery.has('template') || embedQuery.has('code'))
+
 /** The document as a plain object. Replaced, never mutated... except it is: see change(). */
-let current = load() ?? demo()
+let current = load() ?? (given ? {duration: 4000, layers: []} : demo())
 
 export const doc = current
 /** @param {(draft: Doc) => void} mutate */
@@ -549,6 +554,7 @@ export function writeCode() {
 	codeStale = false
 	if (codeElement) codeElement.value = generateCode(current)
 	setStatus('', 'In sync')
+	tellParent()
 }
 
 /** Folded layers are editor state, not part of the code. */
@@ -582,6 +588,7 @@ export function readCode() {
 	}
 	if (result.warnings.length) setStatus('warn', result.warnings.join(' '))
 	else setStatus('', 'In sync')
+	tellParent()
 	return true
 }
 
@@ -775,6 +782,58 @@ async function pickPack() {
 	if (file) await importPack(file)
 }
 
+/**
+ * Opens a premade template (model/templates.js). Its code is not in the
+ * editor's script: it is read now, the first time the template is chosen.
+ * @param {import('./model/templates.js').Template} template
+ */
+async function openTemplate(template) {
+	let code
+	try {
+		code = await loadTemplate(template)
+	} catch (error) {
+		return message(
+			'This template cannot be read',
+			() => html`
+				<p><b>${template.name}</b>: ${error.message}</p>
+				<p>
+					A premade template is a file beside the editor, read when it is chosen: the first time, that needs the
+					network.
+				</p>
+			`,
+		)
+	}
+	openCode(code, `${template.name}: Space plays, Undo brings back your timeline.`)
+}
+
+/** The premade templates, to choose one from: where there is no menu bar with its submenu. */
+function showTemplates() {
+	openDialog({
+		title: 'Premade templates',
+		wide: true,
+		body: () => html`
+			<p>
+				Choose a template. It replaces your timeline (Undo brings it back).
+				<a href="docs/index.html#/ref-templates" target="_blank" rel="noopener">See them play in the docs.</a>
+			</p>
+			<div class="templates">
+				${TEMPLATES.map(
+					template => html`
+						<button class="template" value=${template.slug} title=${'Open ' + template.name}>
+							<b>${template.name}</b>
+							<span>${template.description}</span>
+						</button>
+					`,
+				)}
+			</div>
+		`,
+		onReturn(value) {
+			const template = templateOf(value)
+			if (template) void openTemplate(template)
+		},
+	})
+}
+
 /** @typedef {{part: string, ok: boolean | null, detail: string}} Check */
 
 /**
@@ -939,6 +998,9 @@ export const actions = {
 
 	save: () => download('timeline.js', getCode()),
 
+	/** Premade templates, as a list: the menu bar has them as a submenu (`premade:<name>`, below). */
+	premade: showTemplates,
+
 	/** Import templates: the pack that is loaded, or a file to load one from. */
 	templates: () => (pack ? showPack() : pickPack()),
 
@@ -1095,6 +1157,8 @@ export const actions = {
 	},
 }
 
+for (const template of TEMPLATES) actions['premade:' + template.slug] = () => openTemplate(template)
+
 // ---------------------------------------------------------------------------
 // Keyboard
 // ---------------------------------------------------------------------------
@@ -1140,10 +1204,71 @@ export function onKeyDown(event) {
 	event.preventDefault()
 }
 
+/**
+ * The code an embedded editor is given by the page it is in (`code=parent`, see
+ * embed.js): it asks for it, and takes the answer only from that page, and only
+ * when that page is of the editor's own site. Any other page could otherwise
+ * run code here, next to what the user has saved. A page opened as a file has
+ * no origin to compare (its messages say "null"): an editor that is a file can
+ * only be put in a page that is a file too, not in one of the web.
+ * @returns {Promise<string | null>}
+ */
+function codeFromParent() {
+	if (parent === window) return Promise.resolve(null)
+	const origin = location.protocol === 'file:' ? 'null' : location.origin
+	return new Promise(resolve => {
+		/** @param {MessageEvent} event */
+		const onMessage = event => {
+			const data = event.data
+			if (event.source !== parent || event.origin !== origin) return
+			if (!data || data.type !== 'timeline-code' || typeof data.code !== 'string') return
+			removeEventListener('message', onMessage)
+			resolve(data.code)
+		}
+		addEventListener('message', onMessage)
+		parent.postMessage({type: 'timeline-ready'}, '*')
+	})
+}
+
+/** Set once an embedded editor has the timeline it was given: its code is news from then on. */
+let telling = false
+
+/**
+ * An embedded editor that was given its timeline says what its code is now,
+ * each time it is code that works, to the page it is in: the docs keep what the
+ * reader made of an example (public/docs/widgets.js). This editor keeps
+ * nothing itself. Only a page of the editor's own site is told.
+ */
+function tellParent() {
+	if (!telling || !codeElement || codeStale) return
+	parent.postMessage(
+		{type: 'timeline-changed', code: codeElement.value},
+		location.protocol === 'file:' ? '*' : location.origin,
+	)
+}
+
 /** What the address of an embedded editor asks for: see embed.js. */
-function applyEmbed() {
+async function applyEmbed() {
 	const query = embedQuery
 	quiet = true
+
+	// Its timeline first: the rest is about that timeline.
+	const template = templateOf(query.get('template'))
+	if (template) await openTemplate(template)
+	else if (query.get('code') === 'parent') {
+		const code = await codeFromParent()
+		if (code !== null) openCode(code, '')
+	}
+	if (given) {
+		// The example is where this editor starts: there is nothing before it to undo to.
+		undoStack.length = 0
+		setUi(state => {
+			state.canUndo = false
+		})
+		// And what the page around it counts changes from.
+		telling = parent !== window
+		tellParent()
+	}
 
 	const layer = current.layers.findIndex(item => item.name === query.get('select'))
 	if (layer !== -1) {
@@ -1173,6 +1298,26 @@ function applyEmbed() {
 export function start() {
 	player.loop = ui.loop
 	commit()
-	if (embedded) applyEmbed()
+	if (embedded) void applyEmbed()
+	else void openLinkedTemplate()
 	void openSharedLink()
+}
+
+/**
+ * `?template=<name>` in the address of the editor opens that premade template,
+ * as choosing it in File › Premade templates does: the docs link to them so.
+ * The address is then the editor's again, so that a reload keeps what is there.
+ */
+async function openLinkedTemplate() {
+	const query = new URLSearchParams(location.search)
+	const template = templateOf(query.get('template'))
+	if (!template) return
+	query.delete('template')
+	const rest = query.toString()
+	try {
+		history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash)
+	} catch {
+		// A page opened as a file may not rewrite its address: the template opens all the same.
+	}
+	await openTemplate(template)
 }

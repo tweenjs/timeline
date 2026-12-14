@@ -191,6 +191,8 @@ export class TimelineDialog extends Base {
 				}
 				button.template {
 					display: grid;
+					/* One column as wide as the button, also for a template with no picture to stretch it. */
+					grid-template-columns: minmax(0, 1fr);
 					align-content: start;
 					gap: var(--space-1);
 					height: auto;

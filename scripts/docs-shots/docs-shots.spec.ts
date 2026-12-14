@@ -12,7 +12,6 @@ import {fileURLToPath} from 'node:url'
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../../public/docs/img')
 mkdirSync(OUT, {recursive: true})
 
-const code = (page: Page) => page.locator('#code')
 const keyframes = (page: Page, layer: number, prop: string) =>
 	page.locator(`.row.prop[data-layer="${layer}"][data-prop="${prop}"] .keyframe`)
 
@@ -137,28 +136,6 @@ test.describe('pictures of the editor', () => {
 		await rest(page)
 		await themed(page, 'timeline', () => around(page, [page.locator('#timeline')], 0))
 		await themed(page, 'transport', () => around(page, [page.locator('#transport')], 0))
-	})
-
-	test('code-panel', async ({page}) => {
-		await ball(page)
-		await rest(page)
-		await themed(page, 'code-panel', () => around(page, [page.locator('#code-panel')], 0))
-	})
-
-	test('code-three', async ({page}) => {
-		await page.locator('.row.layer', {hasText: 'Card'}).click()
-		await page.locator('[data-layer-field="shape"]').selectOption('three')
-		await expect(page.locator('#code-status')).toHaveText('In sync')
-		await expect(code(page)).toHaveValue(/^import \* as THREE from 'three'$/m)
-		await page.waitForTimeout(500)
-		await code(page).evaluate(area => {
-			// The first lines: the imports, and where the scene function begins.
-			const text = (area as HTMLTextAreaElement).value
-			;(area as HTMLTextAreaElement).scrollTop = 0
-			void text
-		})
-		await rest(page)
-		await themed(page, 'code-three', () => around(page, [page.locator('#code-panel')], 0))
 	})
 
 	test('share-dialog', async ({page}) => {

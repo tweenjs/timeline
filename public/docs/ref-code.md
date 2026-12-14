@@ -231,7 +231,7 @@ Both are in the **Format** menu (see [Menus and actions](ref-menu)).
 - **Format code** compiles the code, and if it works rewrites it in the editor's own style, with the toast _Code formatted._ If it does not compile it shows the same dialog as Check.
 - **Check code** compiles the code and **does not change the timeline**. A dialog says either _No problems found._ or _The code compiles, with notes:_ followed by the warnings, with a summary such as `3 layers, 12 keyframes, 4000ms.`. For code that fails it says _The code does not compile. The timeline keeps its last working state until this is fixed._ and the message.
 
-<figure class="themed"><img class="light" src="img/code-panel.png" alt="The code panel with the status In sync and highlighted code" loading="lazy"><img class="dark" src="img/code-panel-dark.png" alt="The code panel in the dark theme" loading="lazy"><figcaption>The code panel with its status. The code is coloured as it is typed.</figcaption></figure>
+The code is coloured as it is typed. [Timeline and code, two ways](guide-code) has a code panel to try, in the page.
 
 ## Opening and saving code
 

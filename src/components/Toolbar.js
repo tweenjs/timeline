@@ -310,8 +310,10 @@ function sheetMenus(run) {
 	return menus.map(
 		menu => html`
 			<h4>${menu.title}</h4>
-			${menu.items.map(item => {
-				if (item === 'separator' || 'heading' in item || 'submenu' in item) return ''
+			${menu.items.map(listed => {
+				// A submenu is one item here: the action that lists what it holds.
+				const item = typeof listed === 'object' && 'submenu' in listed ? (listed.sheet ?? 'separator') : listed
+				if (item === 'separator' || 'heading' in item) return ''
 				if ('href' in item) {
 					return html`<a href=${item.href} target="_blank" rel="noopener">${item.label}</a>`
 				}

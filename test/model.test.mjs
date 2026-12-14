@@ -9,7 +9,8 @@ import {demo} from '../src/model/demo.js'
 import {fitCurveNodes, easingByName, curvePresets} from '../src/model/curveTools.js'
 import {curveEasing, cubicBezier} from '../src/model/easingCurve.js'
 import {encodeDoc, decodeDoc, encodeCode, decodeCode} from '../src/model/share.js'
-import {readPack, tarGz, writePack} from '../src/model/pack.js'
+import {readPack, slug, tarGz, writePack} from '../src/model/pack.js'
+import {TEMPLATES, TEMPLATE_CALL, templateFile, templateOf, templateScript} from '../src/model/templates.js'
 
 const all = {Demo: demo}
 
@@ -47,6 +48,28 @@ for (const [name, make] of Object.entries(all)) {
 
 const templates = new URL('../public/docs/templates/', import.meta.url)
 const packFile = name => new Uint8Array(readFileSync(new URL(name, templates)))
+
+test('the premade templates of the File menu are those of the pack, each a file of its own', () => {
+	const manifest = JSON.parse(readFileSync(new URL('src/pack.json', templates), 'utf8'))
+	assert.deepEqual(
+		TEMPLATES,
+		manifest.templates.map(entry => ({
+			slug: entry.file.replace(/^code\/|\.js$/g, ''),
+			name: entry.name,
+			description: entry.description,
+		})),
+	)
+	for (const template of TEMPLATES) assert.equal(template.slug, slug(template.name))
+	assert.equal(templateOf('dot-globe')?.name, 'Dot globe')
+	assert.equal(templateOf('../dot-globe'), undefined)
+	assert.equal(templateFile(TEMPLATES[0]), 'dist/templates/dot-globe.js')
+
+	// The file of a template hands over its code as it is written, whatever is in it.
+	const code = 'const a = "</script>\u2028`${1}`"\n'
+	const got = []
+	new Function(TEMPLATE_CALL, templateScript('a', code))((name, text) => got.push(name, text))
+	assert.deepEqual(got, ['a', code])
+})
 
 test('the templates pack holds the nine templates, and each opens as it is', async () => {
 	const manifest = JSON.parse(readFileSync(new URL('src/pack.json', templates), 'utf8'))

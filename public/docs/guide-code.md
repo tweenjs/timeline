@@ -7,7 +7,33 @@ The timeline and the code are two views of one animation, and you can work in wh
 - **Every change in the editor rewrites the code.** The Code panel always shows the current animation, in the editor's own style.
 - **Typing in the code panel updates the timeline.** About a third of a second after you stop typing (350 ms), the editor _runs_ the code and rebuilds the timeline from what it did. If the code is the same animation you already had, nothing changes and there is nothing to undo.
 
-<figure class="themed"><img class="light" src="img/code-panel.png" alt="The Code panel: highlighted tween.js code and the green In sync status" loading="lazy"><img class="dark" src="img/code-panel-dark.png" alt="The Code panel in the dark theme" loading="lazy"><figcaption>The Code panel, with its status next to the title and a Copy button.</figcaption></figure>
+Both directions are here to try. This is the editor's own code panel, under the stage it draws: press Play, then change `550` to `300` and stop typing. The badge next to **Code** passes through _Editing…_ and back to **In sync**, and the ball stops short. Now delete a bracket: the badge turns red and says why, and the stage keeps the last animation that worked. What you change is kept in this browser, and is here when you come back; **Reset** forgets it.
+
+<div data-live data-title="Code and stage"></div>
+
+```js
+import {Easing, Timeline, Tween} from '@tweenjs/tween.js'
+
+const ball = {
+	name: 'Ball',
+	shape: 'circle',
+	color: '#ff6b6b',
+	width: 56,
+	height: 56,
+	x: 90,
+	y: 180,
+	scale: 1,
+	rotation: 0,
+	opacity: 1,
+}
+
+export const layers = [ball]
+export const duration = 2400
+
+export const timeline = new Timeline()
+	// Ball
+	.add(new Tween(ball).to({x: 550}, 2400).easing(Easing.Quadratic.InOut), 0)
+```
 
 ### The status
 
