@@ -668,12 +668,16 @@ test.describe('timeline editor', () => {
 
 		// Dragging a layer while it plays moves nothing in the document.
 		const before = await page.locator('#code').inputValue()
-		const box = (await ball.boundingBox())!
-		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-		await page.mouse.down()
-		await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 40, {steps: 5})
-		await page.mouse.up()
-		await expect(page.locator('#toast.show')).toContainText('Pause to edit')
+		// The ball is moving, and for the last second of each loop it has shrunk to nothing: a press
+		// aimed at where it was a moment ago can miss it. It is tried again until one lands on it.
+		await expect(async () => {
+			const box = (await ball.boundingBox())!
+			await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+			await page.mouse.down()
+			await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 40, {steps: 5})
+			await page.mouse.up()
+			await expect(page.locator('#toast.show')).toContainText('Pause to edit', {timeout: 500})
+		}).toPass()
 		await page.locator('#pause').click()
 		expect(await page.locator('#code').inputValue()).toBe(before)
 		await expect(page.locator('#undo')).toBeDisabled()
