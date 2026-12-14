@@ -554,6 +554,7 @@ export function writeCode() {
 	codeStale = false
 	if (codeElement) codeElement.value = generateCode(current)
 	setStatus('', 'In sync')
+	tellParent()
 }
 
 /** Folded layers are editor state, not part of the code. */
@@ -587,6 +588,7 @@ export function readCode() {
 	}
 	if (result.warnings.length) setStatus('warn', result.warnings.join(' '))
 	else setStatus('', 'In sync')
+	tellParent()
 	return true
 }
 
@@ -810,7 +812,10 @@ function showTemplates() {
 		title: 'Premade templates',
 		wide: true,
 		body: () => html`
-			<p>Choose a template. It replaces your timeline (Undo brings it back).</p>
+			<p>
+				Choose a template. It replaces your timeline (Undo brings it back).
+				<a href="docs/index.html#/ref-templates" target="_blank" rel="noopener">See them play in the docs.</a>
+			</p>
 			<div class="templates">
 				${TEMPLATES.map(
 					template => html`
@@ -1225,6 +1230,23 @@ function codeFromParent() {
 	})
 }
 
+/** Set once an embedded editor has the timeline it was given: its code is news from then on. */
+let telling = false
+
+/**
+ * An embedded editor that was given its timeline says what its code is now,
+ * each time it is code that works, to the page it is in: the docs keep what the
+ * reader made of an example (public/docs/widgets.js). This editor keeps
+ * nothing itself. Only a page of the editor's own site is told.
+ */
+function tellParent() {
+	if (!telling || !codeElement || codeStale) return
+	parent.postMessage(
+		{type: 'timeline-changed', code: codeElement.value},
+		location.protocol === 'file:' ? '*' : location.origin,
+	)
+}
+
 /** What the address of an embedded editor asks for: see embed.js. */
 async function applyEmbed() {
 	const query = embedQuery
@@ -1243,6 +1265,9 @@ async function applyEmbed() {
 		setUi(state => {
 			state.canUndo = false
 		})
+		// And what the page around it counts changes from.
+		telling = parent !== window
+		tellParent()
 	}
 
 	const layer = current.layers.findIndex(item => item.name === query.get('select'))

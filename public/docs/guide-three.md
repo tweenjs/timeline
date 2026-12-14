@@ -165,7 +165,7 @@ Two more rules, with the messages the editor gives:
 
 ## Try writing one
 
-A small scene of your own: a flat-shaded crystal that turns with the layer's `rotation` and comes closer with its `scale`. Press Play, and change it: `IcosahedronGeometry(1.2, 0)` to `(1.2, 1)` gives it more faces. **Open the full editor** takes it to the editor, which shows the code and asks before it runs it.
+A small scene of your own: a flat-shaded crystal that turns with the layer's `rotation` and comes closer with its `scale`. Press Play, and change it: `IcosahedronGeometry(1.2, 0)` to `(1.2, 1)` gives it more faces. **Open in editor** takes it to the editor, which shows the code and asks before it runs it. What you change here is kept in this browser, and is here when you come back; **Reset** forgets it.
 
 <div data-live data-title="A crystal"></div>
 

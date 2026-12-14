@@ -7,7 +7,7 @@ The timeline and the code are two views of one animation, and you can work in wh
 - **Every change in the editor rewrites the code.** The Code panel always shows the current animation, in the editor's own style.
 - **Typing in the code panel updates the timeline.** About a third of a second after you stop typing (350 ms), the editor _runs_ the code and rebuilds the timeline from what it did. If the code is the same animation you already had, nothing changes and there is nothing to undo.
 
-Both directions are here to try. This is the editor's own code panel, under the stage it draws: press Play, then change `550` to `300` and stop typing. The badge next to **Code** passes through _Editing…_ and back to **In sync**, and the ball stops short. Now delete a bracket: the badge turns red and says why, and the stage keeps the last animation that worked.
+Both directions are here to try. This is the editor's own code panel, under the stage it draws: press Play, then change `550` to `300` and stop typing. The badge next to **Code** passes through _Editing…_ and back to **In sync**, and the ball stops short. Now delete a bracket: the badge turns red and says why, and the stage keeps the last animation that worked. What you change is kept in this browser, and is here when you come back; **Reset** forgets it.
 
 <div data-live data-title="Code and stage"></div>
 

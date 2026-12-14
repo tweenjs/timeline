@@ -19,6 +19,10 @@
  *   code      `parent`: the timeline to start from is code that the page around
  *             this one hands over. Only a page of the editor's own site is
  *             listened to (state.js), and nothing is asked: that page is the docs.
+ *
+ * An editor that was given its timeline in one of these two ways also tells
+ * that page what its code is, whenever it is code that works: the docs keep
+ * what a reader made of an example. The editor itself still keeps nothing.
  *   select    the name of a layer to select; with `prop` (x, y, scale,
  *             rotation, opacity) and `key` (index) a keyframe
  *   seek      the playhead, in ms

@@ -387,6 +387,26 @@ figcaption {
 	width: 100%;
 	height: 100%;
 }
+.demo.live > header a.button {
+	display: inline-flex;
+	align-items: center;
+	height: 28px;
+	padding: 0 10px;
+	border-radius: 6px;
+	background: var(--accent);
+	color: #fff;
+	text-decoration: none;
+}
+/* Under live code that the reader changed: it is kept (widgets.js). */
+.demo.live .kept {
+	display: block;
+	margin-top: 8px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.demo.live .kept[hidden] {
+	display: none;
+}
 /* The code of a live example is the block after it: shown instead of the editor when it is asked for as text. */
 .demo.live + pre.live-source,
 .demo.live.as-text .frame {

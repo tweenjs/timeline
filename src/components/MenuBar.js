@@ -20,11 +20,16 @@ export const menus = [
 				// Their code is not in the editor's script: one is read when it is chosen (src/templates.js).
 				submenu: 'Premade templates',
 				sheet: {action: 'premade', label: 'Premade templates…'},
-				items: TEMPLATES.map(template => ({
-					action: 'premade:' + template.slug,
-					label: template.name,
-					note: template.description,
-				})),
+				items: [
+					...TEMPLATES.map(template => ({
+						action: 'premade:' + template.slug,
+						label: template.name,
+						note: template.description,
+					})),
+					'separator',
+					// The docs play each of them, with a button that opens it here.
+					{href: 'docs/index.html#/ref-templates', label: 'See them play…', hint: 'Docs'},
+				],
 			},
 			{action: 'templates', label: 'Import templates…', hint: '.tar.gz pack'},
 			{action: 'template-export', label: 'Export template…', hint: '.tar.gz pack'},
@@ -66,7 +71,7 @@ export const menus = [
 		items: [
 			{action: 'about', label: 'About'},
 			{href: 'docs/index.html', label: 'Docs', hint: 'How to use'},
-			{href: 'docs/index.html#/ref-templates', label: 'Templates', hint: 'What each one is'},
+			{href: 'docs/index.html#/ref-templates', label: 'Templates', hint: 'See them play'},
 		],
 	},
 ]

@@ -2,9 +2,7 @@
 
 The editor starts with one small demo, and has nine ready-made timelines in its menu: **File › Premade templates**. Choose one, and press <kbd>Space</kbd> to play. There is nothing to download first.
 
-They are here to play, too. Choose one above the stage; **Open the full editor** opens it in the editor.
-
-<div data-live="player" data-title="The premade templates" data-templates="Dot globe, Double helix, Planet and moons, Card carousel, Warp tunnel, Sign-in flow, Launch film, Dashboard, Black hole"></div>
+Each of them plays on this page, [further down](ref-templates?id=at-a-glance): press Play on one, and **Open in editor** to have it in the editor. The menu leads here too: **File › Premade templates › See them play…** and **Help › Templates**.
 
 - A template **replaces your timeline**, as **one undo step**: press **Undo** (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) and your timeline is back.
 - It opens **paused at 0 s**. The code panel shows its code as it is written, and the status reads **In sync**.
@@ -94,21 +92,31 @@ The first five are 3D-looking scenes made of **flat layers**. The editor is flat
 
 ### Dot globe
 
+<div data-live="player" data-template="dot-globe" data-title="Dot globe"></div>
+
 A sphere of dots turning on a tilted axis, with a satellite. Forty dots are spread evenly from pole to pole on a spiral, so that the sphere looks full; the dots on the far side are smaller and dimmer.
 
 ### Double helix
+
+<div data-live="player" data-template="double-helix" data-title="Double helix"></div>
 
 A double helix turning on its long axis: two strands of 14 dots (blue and pink) with 14 thin rungs between them. A rung is seen edge on twice a turn, so its scale goes through zero.
 
 ### Planet and moons
 
+<div data-live="player" data-template="planet-and-moons" data-title="Planet and moons"></div>
+
 Three moons (Io, Europa and Titan) circle a planet, **passing in front of it and behind it**. A circle seen from a low angle is a flat ellipse, so each orbit is an ellipse turned a little on the screen. A moon is a pair of layers that swap places at the crossing. Around them are the dotted orbits, the planet with its shine and glow, and a field of stars.
 
 ### Card carousel
 
+<div data-live="player" data-template="card-carousel" data-title="Card carousel"></div>
+
 Five cards on a ring (each card is a front and a back layer) and five pager dots. It turns **one card at a time**, with a rest between the steps (`Cubic.InOut` over 760 ms of every 1.2 s), and the cards at the back are behind those at the front.
 
 ### Warp tunnel
+
+<div data-live="player" data-template="warp-tunnel" data-title="Warp tunnel"></div>
 
 Rings of lights rush past the viewer, twisting as they come: five rings of ten lights, each ring following the last. At the end of a flight the ring jumps back to the far end, with the jump written as two keyframes one millisecond apart.
 
@@ -118,19 +126,27 @@ The next three are **product motion**: an interface that builds itself, a pointe
 
 ### Sign-in flow
 
+<div data-live="player" data-template="sign-in-flow" data-title="Sign-in flow"></div>
+
 A button, a form, a code and a profile. A button is pressed and becomes a card; an email is typed, then a password, then a six-digit code; a profile appears and its bell rings. On a light ground.
 
 ### Launch film
 
+<div data-live="player" data-template="launch-film" data-title="Launch film"></div>
+
 A prompt, streaming code and the page it makes. A mark, a prompt, code streaming past, and then a glass card with a headline and a button that asks to be pressed. On a dark ground with slow warm light.
 
 ### Dashboard
+
+<div data-live="player" data-template="dashboard" data-title="Dashboard"></div>
 
 Numbers that count, bars, a line and a pointer: a side bar, numbers that count, bars that grow, a line that draws itself with a reader running along it, and a progress meter. The pointer changes the view twice, and everything answers.
 
 ## Real 3D
 
 ### Black hole
+
+<div data-live="player" data-template="black-hole" data-title="Black hole"></div>
 
 Light traced around a hole, with planets: a real **three.js** scene, in one layer with the shape `three`, and two captions. The scene is the layer's own code, in the code panel with the timeline, with real `import`s. The timeline flies the camera: `rotation` is where it is on its orbit around the hole (once around in 16 s, so it loops) and `scale` is how close it is. How it works, and how to edit it, is in [Three.js scenes](guide-three) and [Three.js scene contract](ref-scene).
 
