@@ -235,28 +235,84 @@ test.describe('timeline editor', () => {
 		}
 	})
 
-	test('the docs play the premade templates, each read when it is chosen', async ({page}) => {
+	test('the docs play every premade template, each with a way into the editor', async ({page, context}) => {
 		const read: string[] = []
 		page.on('request', request => {
 			const name = request.url().match(/dist\/templates\/([\w-]+)\.js$/)?.[1]
 			if (name) read.push(name)
 		})
 		await page.goto('docs/index.html#/ref-templates')
-		const demo = page.locator('[data-live="player"]')
-		await demo.scrollIntoViewIfNeeded()
-		const editor = demo.frameLocator('iframe')
+		const demos = page.locator('[data-live="player"]')
+		await expect(demos).toHaveCount(9)
+		// One that is far from the screen is not started.
+		expect(read).toEqual([])
+
+		const helix = page.locator('[data-live="player"][data-template="double-helix"]')
+		await helix.scrollIntoViewIfNeeded()
+		const editor = helix.frameLocator('iframe')
 		await expect(editor.locator('.row.layer')).toHaveCount(42)
 		await expect(editor.locator('#stage')).toBeVisible()
+		await expect(editor.locator('#transport')).toBeVisible()
 		await expect(editor.locator('#code-panel')).toBeHidden()
-		expect(read).toEqual(['dot-globe'])
+		expect(read).toContain('double-helix')
+		expect(read).not.toContain('black-hole')
 
-		await demo.getByLabel('Template').selectOption({label: 'Planet and moons'})
-		await expect(editor.locator('.row.layer')).toHaveCount(71)
-		expect(read).toEqual(['dot-globe', 'planet-and-moons'])
-		await expect(demo.getByRole('link', {name: 'Open the full editor'})).toHaveAttribute(
-			'href',
-			/index\.html\?template=planet-and-moons$/,
-		)
+		// Its button opens that template in the editor.
+		const link = helix.getByRole('link', {name: 'Open in editor'})
+		await expect(link).toHaveAttribute('href', /index\.html\?template=double-helix$/)
+		const opening = context.waitForEvent('page')
+		await link.click()
+		const opened = await opening
+		await expect(opened.locator('.row.layer')).toHaveCount(42)
+		await expect(opened.locator('#toast')).toContainText('Double helix')
+		await opened.close()
+
+		// A player that is far from the screen again is stopped.
+		await page.locator('[data-live="player"][data-template="dashboard"]').scrollIntoViewIfNeeded()
+		await expect(helix.locator('iframe')).toHaveCount(0)
+	})
+
+	test('the docs keep what was changed in live code, until Reset', async ({page}) => {
+		await page.goto('docs/index.html#/guide-code')
+		const demo = page.locator('[data-live]').first()
+		await demo.scrollIntoViewIfNeeded()
+		const editor = demo.frameLocator('iframe')
+		const area = editor.locator('#code')
+		await expect(editor.locator('.row.layer')).toHaveCount(1)
+		const source = await area.inputValue()
+		await expect(demo.locator('.kept')).toBeHidden()
+
+		// Code that does not work is not kept: the last that did is.
+		const changed = source.replace('{x: 550}', '{x: 300}')
+		await area.fill(changed)
+		await expect(demo.locator('.kept')).toBeVisible()
+		await area.fill(changed.replace('.add(', '.add(('))
+		await expect(editor.locator('#code-status')).toHaveClass('error')
+
+		// The page opened again has the changed code, on the stage too, and gives it to the editor as a link.
+		await page.reload()
+		await demo.scrollIntoViewIfNeeded()
+		await expect(area).toHaveValue(changed)
+		await expect(editor.locator('#code-status')).toHaveText('In sync')
+		await expect(demo.locator('.kept')).toBeVisible()
+		const href = await demo.getByRole('link', {name: 'Open in editor'}).getAttribute('href')
+		expect(Buffer.from(href!.split('#')[1], 'base64url').toString()).toBe(changed)
+		// The example as the docs wrote it is still the block of text.
+		await demo.getByRole('button', {name: 'Show as text'}).click()
+		await expect(page.locator('pre.live-source').first()).toContainText('{x: 550}')
+		await demo.getByRole('button', {name: 'Show live'}).click()
+
+		// Putting the code back as it was forgets it, and so does Reset.
+		await area.fill(source)
+		await expect(demo.locator('.kept')).toBeHidden()
+		await area.fill(changed)
+		await expect(demo.locator('.kept')).toBeVisible()
+		await demo.getByRole('button', {name: 'Reset'}).click()
+		await expect(area).toHaveValue(source)
+		await expect(demo.locator('.kept')).toBeHidden()
+		await page.reload()
+		await demo.scrollIntoViewIfNeeded()
+		await expect(area).toHaveValue(source)
 	})
 
 	test('File menu: a premade template is read when it is chosen, and opens', async ({page}) => {
@@ -268,6 +324,8 @@ test.describe('timeline editor', () => {
 		const open = page.locator('.menu-items:popover-open')
 		await open.locator('[data-submenu="Premade templates"]').hover()
 		await expect(open.locator('[data-action^="premade:"]')).toHaveCount(9)
+		// The last item of the submenu leads to the docs, which play each of them.
+		await expect(open.locator('.submenu a[role="menuitem"]')).toHaveAttribute('href', 'docs/index.html#/ref-templates')
 		// Nothing of a template is read before one is chosen.
 		expect(read).toEqual([])
 		await open.locator('[data-action="premade:double-helix"]').click()
