@@ -351,6 +351,17 @@ test.describe('timeline editor', () => {
 		await expect(page.locator('#toast')).toContainText('Card carousel')
 	})
 
+	test('a layer stays in its place when its size changes', async ({page}) => {
+		await page.locator('.row.layer', {hasText: 'Card'}).click()
+		const card = page.locator('.shape-layer.selected')
+		const transform = await card.evaluate(element => (element as HTMLElement).style.transform)
+		expect(transform).toContain('translate3d(130px, 150px')
+		await page.locator('[data-layer-field="width"]').fill('99')
+		await page.locator('[data-layer-field="width"]').press('Enter')
+		await expect(card).toHaveCSS('width', '99px')
+		expect(await card.evaluate(element => (element as HTMLElement).style.transform)).toBe(transform)
+	})
+
 	test('File menu: create, save, open', async ({page}) => {
 		const menu = (title: string, item: string) => async () => {
 			await page.locator('.menu-title', {hasText: title}).click()
