@@ -30,7 +30,10 @@ let compScale = 1
 
 /** The element of each layer, by layer index, and the styles last written to it. */
 const shapes = []
+/** @type {WeakMap<Element, {transform: string, opacity: number}>} */
 const written = new WeakMap()
+/** The `style` attribute each element was last rendered with. @type {WeakMap<Element, string>} */
+const rendered = new WeakMap()
 
 /**
  * The three.js scenes on the stage, by canvas. A scene is the layer's own code
@@ -381,6 +384,10 @@ export class TimelineStage extends Base {
 			const el = /** @type {HTMLElement} */ (element)
 			const index = Number(el.dataset.layer)
 			shapes[index] = el
+			// A new `style` attribute takes the transform and the opacity with it: the next frame writes them again.
+			const style = shapeStyle(doc.layers[index], doc.layers.length - index)
+			if (rendered.get(el) !== style) written.delete(el)
+			rendered.set(el, style)
 		})
 		const comp = /** @type {HTMLElement | null} */ (root.querySelector('#comp'))
 		if (comp) fit(this, comp)

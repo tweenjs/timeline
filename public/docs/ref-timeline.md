@@ -137,3 +137,5 @@ So: press Play once, and Reset demo plays from the start; pause, and it waits at
 ## Undo and Redo
 
 The header's **Undo** and **Redo** (and <kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd>) step through the last 200 edits. A drag or a file open is one step. Playhead moves, selection, folding, zoom and view toggles are not steps.
+
+A step that replaced the whole timeline (a template, an opened file or link, Create, Reset demo) brings the other timeline back with its code as it was written, paused at 0 s and with nothing selected.
