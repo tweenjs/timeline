@@ -124,13 +124,28 @@ export function sync() {
 // Editing
 // ---------------------------------------------------------------------------
 
+/**
+ * A state to go back to. A step that replaced the whole timeline (a template, a
+ * shared link, Create) has `whole`: the code as it was written then, or null
+ * when the panel did not hold the code of that timeline.
+ * @typedef {{json: string, whole?: {code: string | null}}} Step
+ */
+
+/** @type {Step[]} */
 const undoStack = []
+/** @type {Step[]} */
 const redoStack = []
 let dragging = false
 let unsaved = false
 
-/** @param {string} [before] */
-function remember(before = JSON.stringify(current)) {
+/** The timeline as it is now, to come back to after another one replaced it. @returns {Step} */
+const wholeStep = () => ({
+	json: JSON.stringify(current),
+	whole: {code: codeInSync ? (codeElement?.value ?? null) : null},
+})
+
+/** @param {Step} [before] */
+function remember(before = {json: JSON.stringify(current)}) {
 	undoStack.push(before)
 	if (undoStack.length > 200) undoStack.shift()
 	redoStack.length = 0
@@ -226,28 +241,43 @@ function setDocument(next) {
 	})
 }
 
-/** @param {string[]} from @param {string[]} to */
-function restore(from, to) {
-	const json = from.pop()
-	if (!json) return
-	to.push(JSON.stringify(current))
-	setDocument(JSON.parse(json))
-	commit()
-}
-
-export const undo = () => restore(undoStack, redoStack)
-export const redo = () => restore(redoStack, undoStack)
-
-/** Replaces the timeline with one that came from outside the editor, as one undo step. */
-export function replaceDoc(next) {
-	remember()
-	setDocument(next)
+/** No layer is selected: another timeline has other layers. */
+function deselect() {
 	setUi(state => {
 		state.layer = -1
 		state.prop = null
 		state.key = -1
 	})
+}
+
+/** @param {Step[]} from @param {Step[]} to */
+function restore(from, to) {
+	const step = from.pop()
+	if (!step) return
+	to.push(step.whole ? wholeStep() : {json: JSON.stringify(current)})
+	if (step.whole) deselect()
+	setDocument(JSON.parse(step.json))
 	commit()
+	if (!step.whole) return
+	// Another timeline is back, as when one is opened: its own code, and it waits at 0s.
+	if (step.whole.code !== null) writeCode(step.whole.code)
+	rest()
+}
+
+export const undo = () => restore(undoStack, redoStack)
+export const redo = () => restore(redoStack, undoStack)
+
+/**
+ * Replaces the timeline with one that came from outside the editor, as one undo
+ * step. `code` is what the code panel shows for it, if it came as code.
+ * @param {Doc} next @param {string} [code]
+ */
+export function replaceDoc(next, code) {
+	remember(wholeStep())
+	deselect()
+	setDocument(next)
+	commit()
+	if (code !== undefined) writeCode(code)
 	player.seek(0)
 }
 
@@ -471,7 +501,7 @@ export function drag(event, move) {
 		run()
 		dragging = false
 
-		if (JSON.stringify(current) !== before) remember(before)
+		if (JSON.stringify(current) !== before) remember({json: before})
 		if (codeStale) writeCode()
 		if (unsaved) save()
 		setUi(state => {
@@ -532,6 +562,8 @@ export function toggleCode() {
 let codeElement
 let codeTimer = 0
 let codeStale = false
+/** Whether the code panel holds the code of the timeline: not while it is typed in, nor when it is broken. */
+let codeInSync = false
 
 /** @param {HTMLTextAreaElement} element */
 export function registerCode(element) {
@@ -548,11 +580,12 @@ function setStatus(kind, text) {
 	})
 }
 
-/** Timeline -> code, after every edit made in the editor. */
-export function writeCode() {
+/** Timeline -> code, after every edit made in the editor. @param {string} [code] The code it came as, if it did. */
+export function writeCode(code = generateCode(current)) {
 	clearTimeout(codeTimer)
 	codeStale = false
-	if (codeElement) codeElement.value = generateCode(current)
+	codeInSync = true
+	if (codeElement) codeElement.value = code
 	setStatus('', 'In sync')
 	tellParent()
 }
@@ -575,6 +608,7 @@ export function readCode() {
 	try {
 		result = parseCode(getCode())
 	} catch (error) {
+		codeInSync = false
 		setStatus('error', error.message)
 		return false
 	}
@@ -586,6 +620,7 @@ export function readCode() {
 		setDocument(result.doc)
 		commit({fromCode: true})
 	}
+	codeInSync = true
 	if (result.warnings.length) setStatus('warn', result.warnings.join(' '))
 	else setStatus('', 'In sync')
 	tellParent()
@@ -594,6 +629,7 @@ export function readCode() {
 
 export function codeTyped() {
 	clearTimeout(codeTimer)
+	codeInSync = false
 	setStatus('warn', 'Editing…')
 	codeTimer = window.setTimeout(readCode, 350)
 }
@@ -884,11 +920,10 @@ function openCode(code, opened) {
 			code,
 		)
 	}
-	// What was written is what the code panel shows, when there is one to show it.
-	if (codeElement && !codeStale) {
-		codeElement.value = code
-		if (!readCode()) return actions.check()
-	} else replaceDoc(parsed.doc)
+	// What was written is what the code panel shows. The timeline that is already there is not a new step.
+	if (generateCode(parsed.doc) === generateCode(current)) writeCode(code)
+	else replaceDoc(parsed.doc, code)
+	if (parsed.warnings.length) setStatus('warn', parsed.warnings.join(' '))
 	rest()
 	toast(opened)
 }
