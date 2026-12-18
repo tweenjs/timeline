@@ -900,6 +900,18 @@ function brokenLink(checks, code) {
 	})
 }
 
+/**
+ * Shows the timeline that code was read as, paused at 0s, and the code as it
+ * was written. The timeline that is already there is not a new undo step.
+ * @param {Parsed} parsed @param {string} code
+ */
+function showParsed(parsed, code) {
+	if (generateCode(parsed.doc) === generateCode(current)) writeCode(code)
+	else replaceDoc(parsed.doc, code)
+	if (parsed.warnings.length) setStatus('warn', parsed.warnings.join(' '))
+	rest()
+}
+
 /** Runs code that was accepted, and opens it: or says which part of the link is broken. */
 function openCode(code, opened) {
 	const link = {part: 'Link', ok: true, detail: `Holds ${code.length.toLocaleString('en')} characters of code.`}
@@ -920,11 +932,7 @@ function openCode(code, opened) {
 			code,
 		)
 	}
-	// What was written is what the code panel shows. The timeline that is already there is not a new step.
-	if (generateCode(parsed.doc) === generateCode(current)) writeCode(code)
-	else replaceDoc(parsed.doc, code)
-	if (parsed.warnings.length) setStatus('warn', parsed.warnings.join(' '))
-	rest()
+	showParsed(parsed, code)
 	toast(opened)
 }
 
@@ -1023,12 +1031,19 @@ export const actions = {
 		// A templates pack is not code: it is listed, and one of its templates is opened.
 		if (PACK_NAME.test(file.name)) return importPack(file)
 		if (!codeElement) return
-		// Opening a file is the same as typing its code: it compiles, or reports why not.
-		codeElement.value = await file.text()
-		if (readCode()) {
-			rest()
-			toast('Opened ' + file.name)
-		} else actions.check()
+		const code = await file.text()
+		/** @type {Parsed} */
+		let parsed
+		try {
+			parsed = parseCode(code)
+		} catch {
+			// Code that does not compile is in the panel all the same, to be mended there, with the reason.
+			codeElement.value = code
+			readCode()
+			return actions.check()
+		}
+		showParsed(parsed, code)
+		toast('Opened ' + file.name)
 	},
 
 	save: () => download('timeline.js', getCode()),
