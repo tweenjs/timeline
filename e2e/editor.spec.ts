@@ -351,6 +351,57 @@ test.describe('timeline editor', () => {
 		await expect(page.locator('#toast')).toContainText('Card carousel')
 	})
 
+	test('Undo and Redo of a switch between templates bring back all of each', async ({page}) => {
+		const choosePremade = async (slug: string, opening: RegExp) => {
+			await page.locator('.menu-title', {hasText: 'File'}).click()
+			await page.locator('.menu-items:popover-open [data-submenu="Premade templates"]').hover()
+			await page.locator(`.menu-items:popover-open [data-action="premade:${slug}"]`).click()
+			await expect(code(page)).toHaveValue(opening)
+		}
+		/** Where each layer is on the stage, and how opaque. */
+		const stage = () =>
+			page.locator('.shape-layer').evaluateAll(all =>
+				all.map(element => {
+					const {transform, opacity} = (element as HTMLElement).style
+					return {transform, opacity}
+				}),
+			)
+		const waits = async () => {
+			await expect(page.locator('#time')).toHaveText(/^0\.00s/)
+			await expect(page.locator('#pause')).toBeDisabled()
+			await expect(page.locator('.row.layer.selected')).toHaveCount(0)
+			await expect(page.locator('#code-status')).toHaveText('In sync')
+			// Every layer is placed and has its opacity: none was left with only a part of its style.
+			for (const {transform, opacity} of await stage()) {
+				expect(transform).not.toBe('')
+				expect(opacity).not.toBe('')
+			}
+		}
+
+		await choosePremade('dashboard', /^\/\/ Dashboard/)
+		await waits()
+		const dashboard = {stage: await stage(), code: await code(page).inputValue()}
+		await page.locator('.row.layer').last().click()
+
+		await choosePremade('sign-in-flow', /^\/\/ Sign-in flow/)
+		await waits()
+		const signIn = {stage: await stage(), code: await code(page).inputValue()}
+
+		// A layer is selected and it plays: neither is about the timeline that comes back.
+		await page.locator('.row.layer').first().click()
+		await choose(page, 'Media', 'play')
+		await page.locator('#undo').click()
+		await waits()
+		expect(await stage()).toEqual(dashboard.stage)
+		await expect(code(page)).toHaveValue(dashboard.code)
+
+		await page.locator('#redo').click()
+		await waits()
+		expect(await stage()).toEqual(signIn.stage)
+		await expect(code(page)).toHaveValue(signIn.code)
+		await expect(page.locator('#redo')).toBeDisabled()
+	})
+
 	test('a layer stays in its place when its size changes', async ({page}) => {
 		await page.locator('.row.layer', {hasText: 'Card'}).click()
 		const card = page.locator('.shape-layer.selected')
